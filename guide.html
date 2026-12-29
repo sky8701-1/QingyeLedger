@@ -10,11 +10,11 @@ code{font-family:Consolas,monospace;overflow-wrap:anywhere;font-size:.92em}small
 a{color:#125748}summary{cursor:pointer;font-weight:650}details{padding:12px 0;border-bottom:1px solid #e2e8e1}details p{margin-top:10px}footer{padding:0 12px;font-size:13px;color:#526961}
 @media print{body{background:white;font-size:11pt}main{padding:0}section,header{padding:10pt;margin:0}header,header p,.tag{background:white;color:#125748}details>*{display:block!important}h2,h3{break-after:avoid}}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border-bottom:1px solid #dfebe3;padding:10px 8px;text-align:left;vertical-align:top}th{background:#eff6ec}td:first-child{min-width:5em}@media(max-width:480px){table{font-size:13px}th,td{padding:8px 4px}} </style></head><body><main>
-<header><div class="tag">青叶账本　/　ANDROID 1.8</div><h1>记账与查看收支</h1><p>在底部「月度账本」记一笔、导入账单或核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步和智能分类。</p></header>
+<header><div class="tag">青叶账本　/　ANDROID 1.8</div><h1>记账与查看收支</h1><p>在底部「账本」点右下角「记一笔」、右上角导入或导出账单，并核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步、智能分类与外观主题（支持跟随系统、浅色与深色模式，仅保存在本机）。</p></header>
 <section><h2>在「空间」打开自己的网页</h2>
 <ol><li>点底部「空间」，在「网页地址」填入最终页面地址。例如填写 <code>http://192.0.2.10:8080/board/</code> 时，「端口」留空即可。也可填 <code>http://192.0.2.10/board/</code>，在「端口」单独填 <code>8080</code>。请换成自己的地址和端口（1–65535）。</li>
 <li>点「保存并打开」。省略协议时默认使用 HTTPS。如果服务只支持 HTTP，记得写上 <code>http://</code>，首次保存时需确认风险。</li>
-<li>点顶部「刷新」重新加载网页，点「配置」修改或清除地址。按手机返回键可回到上一页。主页面只能在同一协议、主机和端口内跳转。</li></ol>
+<li>点顶部后退、刷新或配置图标按钮可返回上一页、重新加载网页或修改地址。按手机返回键也可回到上一页。主页面只能在同一协议、主机和端口内跳转。</li></ol>
 <p>地址单独保存在手机上，不随账本同步。青叶账本不会把流水发给网页，也不向网页开放本机文件或原生接口。修改协议、主机或端口时会清理空间的 Cookie 和网页本地存储，可能需要重新登录。</p>
 <aside><em>优先使用 HTTPS</em>　HTTP 明文内容可能被窃听或篡改，仅在可信网络使用。请勿在地址中写入密码或令牌。</aside></section>
 <section><h2>查看月度和年度统计</h2>
@@ -46,7 +46,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <p>宽松识别默认开启。先选择常用银行，再用本机模拟测试检查识别结果。通知诊断默认关闭。</p>
 <ol><li>进入「设置 → 自动记账」，授予系统通知使用权。若显示「识别已暂停」，点「继续识别」。也可从「月度账本」点「去设置」直达此页。规则调整只影响之后收到的通知，无法补回旧版漏记的内容。</li>
 <li>进入「设置 → 宽松识别」。开启后，转账、收支方向不明、缺金额、仅有余额、分组摘要等疑似支付通知进入人工核对。关闭后回到严格模式，会跳过不确定的消息。</li>
-<li>进入「设置 → 管理过滤词」。可新增、删除、逐个停用或整体暂停，恢复默认词表会移除自定义词。按标题和正文做文字匹配，英文忽略大小写。宽松模式下，命中过滤词的疑似交易留待核对。付款已明确成功时，红包、链接、可申请退款等附加文字不会单独导致漏记。</li></ol>
+<li>进入「设置 → 通知过滤词」。可新增、删除、逐个停用或整体暂停，恢复默认词表会移除自定义词。按标题和正文做文字匹配，英文忽略大小写。宽松模式下，命中过滤词的疑似交易留待核对。付款已明确成功时，红包、链接、可申请退款等附加文字不会单独导致漏记。</li></ol>
 <aside><em>始终隐藏</em>　若标题、正文或读取到的辅助字段含验证码、密码、口令等敏感标记，整条通知内容隐藏，也不创建待核对记录。停用过滤词不会关闭这层保护。请使用虚构内容测试。</aside>
 <h3>如何核对金额和方向</h3>
 <p>到「月度账本 → 待核对」查看通知所属月份。金额明确的微信和支付宝付款或退款依旧先暂记，等待官方账单匹配。人工核对通知另列，确认前不计入收支，也不进入 CSV 或 WebDAV。</p>
