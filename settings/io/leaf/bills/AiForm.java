@@ -107,7 +107,7 @@ final class AiForm {
         AlertDialog dialog = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("AI 连接设置").setView(wrap)
             .setNeutralButton("测试连接", null)
             .setNegativeButton("取消", null)
-            .setPositiveButton("保存并启用", null), true);
+            .setPositiveButton("保存并启用", null));
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> draft.submit(dialog, true));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> draft.submit(dialog, false));
     }

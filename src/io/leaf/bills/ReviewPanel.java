@@ -90,7 +90,7 @@ final class ReviewPanel {
                 + "\n\n通知时间可能不同于交易时间。请核对官方记录后入账。")
             .setNegativeButton("关闭", null)
             .setNeutralButton("忽略", (b, i) -> hide(item, true))
-            .setPositiveButton("核对入账", (b, i) -> a.edit(null, item)), true);
+            .setPositiveButton("核对入账", (b, i) -> a.edit(null, item)));
     }
 
     void hide(Inbox.Item item, boolean hidden) {
@@ -109,6 +109,6 @@ final class ReviewPanel {
             lines[i] = item.stamp() + "\n" + item.platform + "  " + item.direction + "  " + item.amount();
         }
         Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("恢复待核对通知")
-            .setItems(lines, (b, i) -> hide(list.get(i), false)), true);
+            .setItems(lines, (b, i) -> hide(list.get(i), false)));
     }
 }

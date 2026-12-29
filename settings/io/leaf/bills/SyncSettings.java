@@ -100,7 +100,7 @@ final class SyncSettings {
 
     private void openLegacy() {
         Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("旧版 qingye-v1.bin")
-            .setItems(new String[]{"坚果云", "自定义 WebDAV"}, (dialog, i) -> setup(i == 0)), false);
+            .setItems(new String[]{"坚果云", "自定义 WebDAV"}, (dialog, i) -> setup(i == 0)));
     }
 
     private void disconnect() {
@@ -110,7 +110,7 @@ final class SyncSettings {
             .setPositiveButton("断开", (dialog, i) -> a.run(Vault.NET, "正在断开", () -> {
                 Vault.config(a.app, null);
                 return null;
-            })), false);
+            })));
     }
 
     private void jsonSetup() {
@@ -193,7 +193,7 @@ final class SyncSettings {
         AlertDialog dlg = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("WebDAV 连接").setView(wrap)
             .setNegativeButton("取消", null)
             .setNeutralButton("测试读取", null)
-            .setPositiveButton("保存", null), true);
+            .setPositiveButton("保存", null));
 
         View.OnClickListener apply = v -> {
             try {
@@ -225,7 +225,7 @@ final class SyncSettings {
                         + (old != null && old.direct() ? "\n\n更换连接会清除本机同步历史与同步前快照。请先导出需要的备份。本机流水保留。" : "")
                         + "\n\n首次预览确认前不会写入云端。")
                     .setNegativeButton("返回", null)
-                    .setPositiveButton("保存", (dialog, i) -> save.run()), true);
+                    .setPositiveButton("保存", (dialog, i) -> save.run()));
             } catch (Exception ex) { a.toast(Vault.message(ex)); }
         };
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(apply);
@@ -257,7 +257,7 @@ final class SyncSettings {
         a.hint(p, "初次设置请保管好账本口令。修改口令不能直接解密旧文件。如换网盘，请先断开旧连接。");
         AlertDialog dlg = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle(nut ? "连接坚果云" : "连接 WebDAV").setView(wrap)
             .setNegativeButton("取消", null)
-            .setPositiveButton("保存", null), true);
+            .setPositiveButton("保存", null));
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
                 String password = pass.getText().toString(), secret = key.getText().toString();

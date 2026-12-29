@@ -59,7 +59,7 @@ final class StatsPage {
         }
         String[] list = options.toArray(new String[0]);
         Ui.showDialog(a, Ui.dialogBuilder(a).setTitle(yearly ? "选择年份" : "选择月份").setItems(list, (dlg, i) ->
-            move(yearly ? current().withYear(Integer.parseInt(list[i])) : YearMonth.parse(list[i]))), false);
+            move(yearly ? current().withYear(Integer.parseInt(list[i])) : YearMonth.parse(list[i]))));
     }
 
     void show() {
@@ -417,7 +417,7 @@ final class StatsPage {
         Ui.showDialog(a, Ui.dialogBuilder(a)
             .setTitle((sample == null ? "" : "示例  ·  ") + name + "  ·  " + rows.size() + " 笔")
             .setAdapter(adapter, (d, i) -> open(rows.get(i)))
-            .setPositiveButton("关闭", null), true);
+            .setPositiveButton("关闭", null));
     }
 
     private void open(Book.Row row) {

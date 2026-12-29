@@ -150,7 +150,7 @@ final class SpacePage {
                 Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("使用 HTTP 打开空间？")
                     .setMessage("将连接到 " + next.authority + "。网页内容和输入信息可能被窃听或篡改。仅在可信网络中继续，请勿输入敏感信息。")
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("继续打开", (d, i) -> save(next)), false);
+                    .setPositiveButton("继续打开", (d, i) -> save(next)));
             } else save(next);
         });
         if (site != null) {
@@ -160,7 +160,7 @@ final class SpacePage {
                 Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("清除空间配置？")
                     .setMessage("移除本机保存的网址，并清理网页缓存、登录状态和站点存储。账本不受影响。")
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("清除", (d, i) -> save(null)), false)));
+                    .setPositiveButton("清除", (d, i) -> save(null)))));
         }
         a.hint(body, "网址仅保存在本机。请使用可信站点，不要在网址里填写密码或令牌。");
     }

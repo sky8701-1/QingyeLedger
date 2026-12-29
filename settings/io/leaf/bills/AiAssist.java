@@ -115,7 +115,7 @@ final class AiAssist {
             .setPositiveButton("清除", (d, i) -> a.run(Vault.IO, "清除配置", () -> {
                 Vault.save(a.app, FILE, AiClient.Config.decode(null).encode());
                 return "已清除 AI 配置";
-            })), false)));
+            })))));
     }
 
     void save(AiClient.Config config) {
@@ -126,17 +126,13 @@ final class AiAssist {
         });
     }
 
-    private void secure(AlertDialog.Builder b) {
-        Ui.showDialog(a, b, true);
-    }
-
     private AiPrompt sample() throws IOException {
         return AiPrompt.prepare("青叶宠物店", "猫粮 38.20 元", false);
     }
 
     private void example() {
         try {
-            secure(Ui.dialogBuilder(a).setTitle("离线示例  ·  不联网")
+            Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("离线示例  ·  不联网")
                 .setMessage("虚构交易\n青叶宠物店 · 猫粮 38.20 元\n\n发送前预览\n" + sample().preview()
                     + "\n\n示例建议  ·  宠物\n这是预设演示。实际使用时，请先核对模型建议，再决定是否采用。")
                 .setPositiveButton("知道了", null));
@@ -160,7 +156,7 @@ final class AiAssist {
         String message = PROVIDERS[config.provider] + "  ·  " + config.model + "\n" + config.endpoint()
             + (testing ? "\n\n仅发送虚构样例\n" : "\n\n将发送以下内容，请检查是否仍含隐私信息\n") + prompt.preview()
             + (config.provider == AiClient.LOCAL ? "\n\n请确认本地服务可信。" : "\n\n内容会交给所选服务处理，可能产生费用。");
-        secure(Ui.dialogBuilder(a).setTitle(testing ? "测试连接" : "发送前预览")
+        Ui.showDialog(a, Ui.dialogBuilder(a).setTitle(testing ? "测试连接" : "发送前预览")
             .setMessage(message).setNegativeButton("取消", null)
             .setPositiveButton(testing ? "发送样例" : "发送并分类", (d, i) -> send(config, prompt, apply)));
     }
@@ -170,7 +166,7 @@ final class AiAssist {
         if (apply != null && !active()) return;
         a.busy = true;
         ProgressBar progress = Ui.progress(a);
-        AlertDialog wait = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("正在请求分类建议").setView(progress).setCancelable(false), true);
+        AlertDialog wait = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("正在请求分类建议").setView(progress).setCancelable(false));
         Vault.NET.execute(() -> {
             try {
                 String body = prompt.json(config.model, config.provider == AiClient.DEEPSEEK);
@@ -201,7 +197,7 @@ final class AiAssist {
             .setNegativeButton("暂不采用", null);
         if (!"其他".equals(result.category))
             b.setPositiveButton(uncertain ? "核对后采用" : "采用建议", (d, i) -> apply.accept(result.category));
-        secure(b);
+        Ui.showDialog(a, b);
     }
 
     boolean eligible(Book.Row row) {
@@ -239,7 +235,7 @@ final class AiAssist {
                     Book.Row row = choices.get(i);
                     labels[i] = Book.stamp(row.time).substring(0, 10) + "  ·  " + row.direction() + "\n" + row.title();
                 }
-                secure(Ui.dialogBuilder(a).setTitle("选择流水  ·  " + choices.size() + " 项")
+                Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("选择流水  ·  " + choices.size() + " 项")
                     .setItems(labels, (d, i) -> recommend(choices.get(i))).setNegativeButton("取消", null));
             });
             return null;

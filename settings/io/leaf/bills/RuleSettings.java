@@ -98,7 +98,7 @@ final class RuleSettings {
             a.pad(form, 20, 6, 20, 12);
             EditText word = Ui.input(a, form, "输入关键词，不要输入真实验证码或密码", false);
             AlertDialog d = Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("添加过滤词").setView(form)
-                .setNegativeButton("取消", null).setPositiveButton("添加", null), true);
+                .setNegativeButton("取消", null).setPositiveButton("添加", null));
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 try { r.add(word.getText().toString()); d.dismiss(); save(r); }
                 catch (IllegalArgumentException e) { word.setError(e.getMessage()); }
@@ -115,7 +115,7 @@ final class RuleSettings {
                 r.disabled.clear();
                 r.useWords = true;
                 save(r);
-            }), false)));
+            }))));
 
         LinearLayout list = Ui.card(a, a.content);
         LinearLayout head = a.box(true);
@@ -145,7 +145,7 @@ final class RuleSettings {
             line.addView(Ui.iconButton(a, Icons.Kind.TRASH, a.t.dangerBg, a.t.danger, 0, "删除 " + word,
                 () -> Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("删除「" + word + "」？")
                     .setNegativeButton("取消", null)
-                    .setPositiveButton("删除", (d, k) -> { r.remove(word); save(r); }), false)));
+                    .setPositiveButton("删除", (d, k) -> { r.remove(word); save(r); }))));
         }
     }
 }

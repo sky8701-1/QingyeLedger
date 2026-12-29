@@ -45,7 +45,6 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         app = getApplicationContext();
         prefs = Vault.info(app);
         themeMode = clampTheme(prefs.getInt(Theme.PREF_KEY, Theme.FOLLOW));
@@ -292,7 +291,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
 
     void dialog(String h, String s) {
-        Ui.showDialog(this, Ui.dialogBuilder(this).setTitle(h).setMessage(s).setPositiveButton("知道了", null), false);
+        Ui.showDialog(this, Ui.dialogBuilder(this).setTitle(h).setMessage(s).setPositiveButton("知道了", null));
     }
 
     void go(Page next) {
@@ -397,7 +396,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             month = YearMonth.parse(list[i]);
             limit = 35;
             render(false);
-        }), false);
+        }));
     }
 
     private String formatDayTitle(String isoDay) {
@@ -701,10 +700,10 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("分类建议").setItems(
                     new String[]{"AI 推荐", "手动记住分类"}, (dialog, index) -> {
                         if (index == 0) categories.ai.recommend(r); else categories.edit(key, cat);
-                    }), true));
+                    })));
             else if (!key.isEmpty()) b.setNeutralButton("记住分类", (a, i) -> categories.edit(key, cat));
         }
-        Ui.showDialog(this, b, true);
+        Ui.showDialog(this, b);
     }
 
     void edit(Book.Row prev) { edit(prev, null); }
@@ -766,7 +765,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             .setTitle(candidate != null ? "核对入账" : prev == null ? "记一笔" : "编辑流水")
             .setView(wrap)
             .setNegativeButton("取消", null)
-            .setPositiveButton("保存", null), true);
+            .setPositiveButton("保存", null));
 
         dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             try {
@@ -816,7 +815,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 else Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("可能重复入账").setMessage(warning)
                     .setNegativeButton("返回核对", null)
                     .setNeutralButton("忽略此条", (d, i) -> { dlg.dismiss(); reviewPanel.hide(candidate, true); })
-                    .setPositiveButton("仍然入账", (d, i) -> commit.run()), true);
+                    .setPositiveButton("仍然入账", (d, i) -> commit.run()));
             } catch (Exception ex) {
                 toast("请检查金额、类别和日期");
             }
@@ -837,7 +836,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             Book.Row r = list.get(i);
             s[i] = Book.stamp(r.time) + "\n" + r.title() + "   ¥ " + Book.money(r.fen);
         }
-        Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("选择要恢复的记录").setItems(s, (a, i) -> hide(list.get(i), true)), true);
+        Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("选择要恢复的记录").setItems(s, (a, i) -> hide(list.get(i), true)));
     }
 
     void jsonNow(Direct.Decision decision) {
@@ -869,7 +868,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 .setPositiveButton(issue.possible ? "两笔都留" : "以手机为准", (a, n) -> { d.choosePhone.put(issue.key, true); review(r, d, i + 1); })
                 .setNeutralButton(issue.possible ? "同一笔" : "以云端为准", (a, n) -> { d.choosePhone.put(issue.key, false); review(r, d, i + 1); });
         }
-        Ui.showDialog(this, b, true);
+        Ui.showDialog(this, b);
     }
 
     void backup(int request) {
@@ -896,7 +895,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         if (busy) { toast("请等待上一项操作完成"); return; }
         busy = true;
         ProgressBar spinner = Ui.progress(this);
-        AlertDialog wait = Ui.showDialog(this, Ui.dialogBuilder(this).setTitle(title).setView(spinner).setCancelable(false), true);
+        AlertDialog wait = Ui.showDialog(this, Ui.dialogBuilder(this).setTitle(title).setView(spinner).setCancelable(false));
         executor.execute(() -> {
             try {
                 String msg = task.work();
@@ -922,7 +921,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                             .setMessage(ex.getMessage() + "\n本次选择仅用于当前冲突项。未核对时请取消，先导出本机和云端副本。")
                             .setPositiveButton("保留手机", (a, i) -> syncNow("phone/" + token))
                             .setNegativeButton("保留云端", (a, i) -> syncNow("cloud/" + token))
-                            .setNeutralButton("取消", null), true);
+                            .setNeutralButton("取消", null));
                     } else {
                         dialog("操作未完成", Vault.message(ex));
                     }
@@ -945,7 +944,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 Intent out = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv");
                 out.putExtra(Intent.EXTRA_TITLE, "青叶流水-" + LocalDate.now(Book.ZONE) + ".csv");
                 try { startActivityForResult(out, 11); } catch (Exception ex) { toast("未找到系统文件选择器"); }
-            }), false);
+            }));
     }
 
     @Override public void onActivityResult(int req, int result, Intent data) {
@@ -982,7 +981,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         hint(p, "仅在本机临时使用，不保存解压码。请勿填写支付密码。");
         Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("读取个人账单").setView(p)
             .setNegativeButton("取消", null)
-            .setPositiveButton("预览", (a, i) -> read(uri, pw.getText().toString().toCharArray())), true);
+            .setPositiveButton("预览", (a, i) -> read(uri, pw.getText().toString().toCharArray())));
     }
 
     void read(Uri uri, char[] secret) {
@@ -1039,6 +1038,6 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 prefs.edit().putString("import", Book.stamp(Book.now()).substring(0, 16) + "\n" + note).apply();
                 runOnUiThread(() -> showMonth(dest));
                 return note;
-            })), true);
+            })));
     }
 }

@@ -118,7 +118,7 @@ final class Monitor {
                     });
                     return clear ? "诊断日志已清空" : enable ? "本机诊断已开启" : "诊断已关闭，日志已清空";
                 });
-            }), false);
+            }));
     }
 
     void center() {
@@ -231,7 +231,7 @@ final class Monitor {
     void show(Trace.Entry e) {
         detail = Ui.showDialog(a, Ui.dialogBuilder(a)
             .setTitle(e.kind == Trace.SAMPLE ? "模拟解析结果" : e.kind == Trace.LINK ? "监听记录" : "通知详情")
-            .setMessage(e.detail()).setPositiveButton("关闭", null), true);
+            .setMessage(e.detail()).setPositiveButton("关闭", null));
     }
 
     void simulate() {
@@ -312,6 +312,6 @@ final class Monitor {
                 filter = 0; limit = 12;
                 Vault.IO.execute(() -> Diagnostics.append(a.app, token, e));
                 show(e);
-            }), true);
+            }));
     }
 }

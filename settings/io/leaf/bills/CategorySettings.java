@@ -131,9 +131,9 @@ final class CategorySettings {
             builder.setNeutralButton("删除", (d, i) -> Ui.showDialog(a, Ui.dialogBuilder(a).setTitle("移除这条分类记忆？")
                 .setMessage("相关记录将重新使用内置规则，已保存的流水不变。")
                 .setNegativeButton("取消", null)
-                .setPositiveButton("移除", (b, j) -> save(key, null)), true));
+                .setPositiveButton("移除", (b, j) -> save(key, null))));
         }
-        AlertDialog dialog = Ui.showDialog(a, builder, true);
+        AlertDialog dialog = Ui.showDialog(a, builder);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             String target = add ? Categories.key("", name.getText().toString(), direction.selected() == 1) : key;
             String chosen = value.getText().toString().trim();

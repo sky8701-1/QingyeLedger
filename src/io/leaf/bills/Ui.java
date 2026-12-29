@@ -17,7 +17,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
-import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
@@ -499,11 +498,10 @@ final class Ui {
         return new AlertDialog.Builder(a, style);
     }
 
-    static AlertDialog showDialog(Main a, AlertDialog.Builder builder, boolean secure) {
+    static AlertDialog showDialog(Main a, AlertDialog.Builder builder) {
         AlertDialog dialog = builder.create();
         Window w = dialog.getWindow();
         if (w != null) {
-            w.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
             w.setBackgroundDrawable(new InsetDrawable(outlined(a, a.t.surface, a.t.border, 1, 22), a.d(18)));
         }
         dialog.show();
