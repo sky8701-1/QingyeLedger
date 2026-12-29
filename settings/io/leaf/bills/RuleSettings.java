@@ -1,7 +1,6 @@
 package io.leaf.bills;
 
 import android.app.AlertDialog;
-import android.content.SharedPreferences;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
@@ -9,18 +8,8 @@ import java.util.*;
 final class RuleSettings {
     final Main a;
     RuleSettings(Main owner){a=owner;}
-    static Rules.Config get(SharedPreferences p){
-        Rules.Config r=new Rules.Config();
-        r.loose=p.getBoolean("loose",true);r.useWords=p.getBoolean("wordSwitch",true);
-        r.words.clear();r.words.addAll(p.getStringSet("filterWords",Rules.DEFAULTS));
-        r.disabled.addAll(p.getStringSet("inactiveWords",Collections.emptySet()));
-        r.banks.addAll(p.getStringSet("enabledBanks",Collections.emptySet()));
-        return r;
-    }
     void save(Rules.Config r){
-        a.prefs.edit().putBoolean("loose",r.loose).putBoolean("wordSwitch",r.useWords)
-            .putStringSet("filterWords",new HashSet<>(r.words)).putStringSet("inactiveWords",new HashSet<>(r.disabled))
-            .putStringSet("enabledBanks",new HashSet<>(r.banks)).apply();
+        NotificationPreferences.saveRules(a.prefs,r);
         a.render(true);
     }
     interface Change {void set(boolean on);}
@@ -29,26 +18,24 @@ final class RuleSettings {
         Switch sw=new Switch(a);sw.setChecked(on);sw.setContentDescription(title);
         sw.setOnCheckedChangeListener((v,x)->action.set(x));row.addView(sw);
     }
-    void settings(){
-        Rules.Config r=get(a.prefs);
+    void section(){
+        Rules.Config r=NotificationPreferences.rules(a.prefs);
         LinearLayout p=a.panel(a.white);
+        a.txt(p,"识别规则",19,a.ink,true);
+        a.gap(p,8);
         toggle(p,"宽松识别",r.loose,on->{r.loose=on;save(r);});
         a.hint(p,r.loose?"不确定的付款、转账和命中过滤词的支付候选会留在本机待核对，确认前不计入收支。":"严格模式会跳过不确定的付款及命中过滤词的消息。银行动账仍需手动确认。");
-        a.action(p,"管理过滤词   ·   "+(r.useWords?(r.words.size()-r.disabled.size())+" 个已启用":"已暂停"),()->a.go(5));
-        a.gap(p,8);a.fill(p,a.button("银行通知   ·   已启用 "+r.banks.size()+" 家",a.mint,a.green,()->a.go(6)));
+        a.action(p,"管理过滤词   ·   "+(r.useWords?(r.words.size()-r.disabled.size())+" 个已启用":"已暂停"),()->a.go(Page.WORDS));
+        a.gap(p,8);a.fill(p,a.button("银行通知   ·   已启用 "+r.banks.size()+" 家",a.mint,a.green,()->a.go(Page.BANKS)));
         a.hint(p,"验证码、密码等敏感内容始终隐藏。修改设置仅影响后续通知。");
     }
-    void heading(String title){
-        LinearLayout row=a.box(true);a.fill(a.content,row);
-        a.weight(row,a.label(title,24,a.ink,true));row.addView(a.button("返回设置",a.mint,a.green,()->a.go(3)));a.gap(a.content,14);
-    }
     void banks(){
-        heading("银行通知");Rules.Config r=get(a.prefs);
+        Rules.Config r=NotificationPreferences.rules(a.prefs);
         LinearLayout p=a.panel(a.white);
         a.txt(p,"选择手机银行 App",18,a.ink,true);
         a.hint(p,"默认关闭。仅处理下方已开启的银行 App 通知，无需读取短信。请在银行 App 中开启动账提醒，并允许系统通知。");
         a.hint(p,"银行与微信、支付宝可能同时提醒。银行通知先进入「月度账本 → 待核对」。同额且时间相近的已有流水会在确认前提示。");
-        if(!a.allowed())a.action(p,"打开通知使用权",a::permission);
+        if(!a.settings.allowed())a.action(p,"打开通知使用权",a.settings::permission);
         p=a.panel(a.white);
         for(Map.Entry<String,String> entry:Rules.BANKS.entrySet()){
             String pkg=entry.getKey();String name=entry.getValue();
@@ -60,7 +47,7 @@ final class RuleSettings {
         a.hint(p,"仅按应用包名区分来源。请以银行官方账单核对交易。关闭不会删除已有待核对记录。");
     }
     void words(){
-        heading("通知过滤词");Rules.Config r=get(a.prefs);
+        Rules.Config r=NotificationPreferences.rules(a.prefs);
         LinearLayout p=a.panel(a.white);
         toggle(p,"启用过滤词",r.useWords,b->{r.useWords=b;save(r);});
         a.hint(p,"按通知标题和正文中的文字匹配，英文不区分大小写。关闭总开关保留各词状态。验证码和密码保护不能关闭。");

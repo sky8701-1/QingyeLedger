@@ -6,7 +6,6 @@ import android.graphics.*;
 import android.graphics.drawable.*;
 import android.net.Uri;
 import android.os.*;
-import android.provider.Settings;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
@@ -25,12 +24,12 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     Book book=new Book();
     List<Book.Row> visible=new ArrayList<>();
     YearMonth month=YearMonth.now(Book.ZONE);
-    int page=0,filter=0,limit=35,request=0;
+    Page page=Page.HOME;
+    int filter=0,limit=35,request=0;
     boolean loading=true,busy=false;
     String error="";
     Dav.Settings cfg;
-    final Monitor monitor=new Monitor(this);
-    final RuleSettings rules=new RuleSettings(this);
+    final SettingsPage settings=new SettingsPage(this);
     final ReviewPanel reviewPanel=new ReviewPanel(this);
     String[] filters={"全部","支出","收入","退款","待核对"};
     public void onCreate(Bundle state){
@@ -50,9 +49,9 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         nav=box(true);nav.setBackgroundColor(white);pad(nav,10,8,10,8);root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         setContentView(root);render(false);
     }
-    public void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(this);monitor.resume();refresh(true);}
-    public void onPause(){monitor.pause();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onPause();}
-    public void onBackPressed(){if(page>=4)go(3);else super.onBackPressed();}
+    public void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(this);settings.monitor.resume();refresh(true);}
+    public void onPause(){settings.monitor.pause();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onPause();}
+    public void onBackPressed(){if(page.parent!=null)go(page.parent);else super.onBackPressed();}
     public void onSharedPreferenceChanged(SharedPreferences p,String k){
         if("updated".equals(k)||"reviews".equals(k)||"last".equals(k)||"sync".equals(k)||"error".equals(k))refresh(true);
     }
@@ -106,20 +105,36 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     }
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     void dialog(String h,String s){new AlertDialog.Builder(this).setTitle(h).setMessage(s).setPositiveButton("知道了",null).show();}
-    void go(int index){page=index;limit=35;reviewPanel.limit=10;monitor.visit();render(false);}
+    void go(Page next){
+        page=next;limit=35;reviewPanel.limit=10;
+        settings.monitor.visit();
+        render(false);
+    }
+    void showMonth(YearMonth dest){
+        if(!alive())return;
+        month=dest;filter=0;
+        go(Page.HOME);
+    }
     void render(boolean keep){
         int y=keep?scroll.getScrollY():0;
         content.removeAllViews();nav.removeAllViews();
-        String[] names={"月度账本","自动记账","云端同步","设置"};
-        for(int i=0;i<names.length;i++){
-            final int n=i;if(i>0)gap(nav,4);
-            boolean selected=page==i||page>=4&&i==3;
-            weight(nav,button(names[i],selected?mint:white,selected?green:sub,()->go(n)));
+        for(Page tab:Page.values()){
+            if(tab.parent!=null)continue;
+            if(nav.getChildCount()>0)gap(nav,4);
+            boolean selected=page.tab()==tab;
+            weight(nav,button(tab.title,selected?mint:white,selected?green:sub,()->go(tab)));
         }
         if(loading){title("青叶账本","正在打开本机加密账本…");return;}
-        if(!error.isEmpty()&&page<3){title("暂时无法读取",error);action(content,"重试",()->refresh(false));return;}
-        if(page==0)home();else if(page==1)capture();else if(page==2)cloud();else if(page==3)monitor.settings();
-        else if(page==4)monitor.center();else if(page==5)rules.words();else rules.banks();
+        if(!error.isEmpty()&&page.needsLedger()){
+            title("暂时无法读取",error);
+            action(content,"重试",()->refresh(false));
+            if(page.parent!=null)action(content,"返回设置",()->go(page.parent));
+        }else switch(page.tab()){
+            case HOME: home();break;
+            case CAPTURE: capture();break;
+            case CLOUD: cloud();break;
+            case SETTINGS: settings.show();break;
+        }
         scroll.post(()->scroll.scrollTo(0,y));
     }
     void step(int n){month=month.plusMonths(n);limit=35;render(false);}
@@ -159,8 +174,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         txt(a,"收入（不含退款）",12,0xffd0ebda,false);gap(a,4);txt(a,"¥ "+Book.money(income),17,white,true);
         txt(b,"退款",12,0xffd0ebda,false);gap(b,4);txt(b,"¥ "+Book.money(refund),17,0xffe0f5ae,true);
         gap(card,12);txt(card,"待核对 "+wait+" 笔  ·  暂记支出 ¥ "+Book.money(pending),12,0xffc1ddcf,false);
-        if(!allowed()||!prefs.getBoolean("capture",true)){
-            fill(content,button("支付通知记账未开启   ›   去设置",mint,green,()->go(1)));gap(content,13);
+        if(!settings.allowed()||!settings.captureEnabled()){
+            fill(content,button("支付通知记账未开启   ›   去设置",mint,green,()->go(Page.SETTINGS)));gap(content,13);
         }
         LinearLayout tabs=box(true);fill(content,tabs);
         for(int i=0;i<filters.length;i++){if(i>0)gap(tabs,2);int f=i;
@@ -171,8 +186,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         if(monthRows.isEmpty()){
             LinearLayout p=panel(white);
             txt(p,visible.isEmpty()?"从第一笔消费开始":"本月没有符合条件的流水",18,ink,true);
-            hint(p,visible.isEmpty()?"开启通知访问，记录新消费。已有历史账单可以直接从手机导入。":"点击月份切换到其他月份，或选择「全部」查看。");
-            if(visible.isEmpty())action(p,"设置自动记账",()->go(1));
+            hint(p,visible.isEmpty()?"开启通知访问，记录新消费。已有历史账单可点上方「导入账单」。":"点击月份切换到其他月份，或选择「全部」查看。");
+            if(visible.isEmpty())action(p,"设置自动记账",()->go(Page.SETTINGS));
         }else{
             String day="";LinearLayout list=null;
             int i=0;
@@ -254,7 +269,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                     dlg.dismiss();
                     run(Vault.IO,"保存流水",()->{
                         if(candidate==null)Vault.edit(app,prev,next);else Vault.approve(app,candidate,next,!warning.isEmpty());
-                        runOnUiThread(()->{if(alive()){month=dest;page=0;limit=35;filter=0;scroll.scrollTo(0,0);}});
+                        runOnUiThread(()->showMonth(dest));
                         return "已保存。可在「云端同步」立即同步。";
                     });
                 };
@@ -275,34 +290,23 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         new AlertDialog.Builder(this).setTitle("选择要恢复的记录").setItems(s,(a,i)->hide(list.get(i),true)).show();
     }
 
-    boolean allowed(){
-        return getSystemService(NotificationManager.class).isNotificationListenerAccessGranted(new ComponentName(this,Capture.class));
-    }
-    void permission(){
-        try{
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        }catch(Exception e){dialog("通知使用权","请在系统设置里搜索「通知使用权」或「通知访问权限」，选择青叶账本。");}
-    }
     void capture(){
         title("自动记账","接收支付和动账通知，月末以官方账单核对。");
-        boolean enabled=prefs.getBoolean("capture",true);
         LinearLayout p=panel(white);
-        txt(p,!allowed()?"未授权通知访问":!enabled?"已暂停识别":Capture.connected?"正在接收支付通知":"已授权，等待系统连接",18,green,true);
+        txt(p,settings.captureStatus(),18,green,true);
         hint(p,"微信、支付宝和已选银行 App 推送。系统未送达的通知可能漏记。通知诊断默认关闭。");
-        fill(p,button("识别模式、过滤词与银行设置",mint,green,()->go(3)));
         long last=prefs.getLong("last",0);
         if(last>0)hint(p,"最近识别  "+Book.stamp(last));
         if(prefs.contains("error"))hint(p,prefs.getString("error",""));
-        action(p,allowed()?"管理系统通知权限":"打开系统通知权限",this::permission);
-        if(allowed()){
-            gap(p,7);fill(p,button(enabled?"暂停识别":"继续识别",mint,green,()->{prefs.edit().putBoolean("capture",!enabled).apply();render(true);}));
+        settings.captureControls(p);
+        gap(p,8);fill(p,button("识别规则、银行通知与诊断设置",mint,green,()->go(Page.SETTINGS)));
+        if(Diagnostics.enabled(app)){
+            gap(p,8);fill(p,button("打开通知诊断中心",mint,green,()->go(Page.DIAGNOSTICS)));
         }
         gap(p,8);fill(p,button("恢复已隐藏的通知或流水",bg,sub,this::undo));
         if(!reviewPanel.box.list(book,true).isEmpty()){
             gap(p,8);fill(p,button("恢复已忽略的人工核对通知",bg,sub,reviewPanel::restore));
         }
-        boolean diagnostics=Diagnostics.enabled(app);
-        gap(p,8);fill(p,button(diagnostics?"打开通知诊断中心":"通知诊断已关闭  ·  去设置",mint,green,()->go(diagnostics?4:3)));
         p=panel(white);
         txt(p,"导入历史账本或月度账单",18,ink,true);
         hint(p,"原账本可直接选择 JSON 或 CSV，推荐保留毫秒时间的 JSON。相同 ID 只记一次，收支按记账日期统计。");
@@ -319,29 +323,12 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
     void cloud(){
         title("WebDAV 同步","使用坚果云或自己的 HTTPS 服务器");
-        LinearLayout p=panel(white);
-        if(cfg==null){
-            txt(p,"连接 JSON 账本",19,ink,true);
-            hint(p,"默认使用坚果云，也可指定 WebDAV 目录。要让原记账系统直接读取，请选「不加密」。");
-            action(p,"配置 WebDAV",this::jsonSetup);
-            gap(p,8);fill(p,button("打开旧版 .bin 账本",bg,sub,()->new AlertDialog.Builder(this)
-                .setTitle("旧版 qingye-v1.bin").setItems(new String[]{"坚果云","自定义 WebDAV"},(a,i)->setup(i==0)).show()));
-        }else{
-            txt(p,cfg.direct()?(cfg.encrypted()?"加密 JSON 双向同步":"原 JSON 双向同步"):"旧版加密账本",19,ink,true);
-            hint(p,(cfg.nutstore()?"坚果云":"自定义 WebDAV")+"  ·  "+cfg.base+"\n"+cfg.filename());
+        LinearLayout p=settings.sync.connectionPanel();
+        if(cfg!=null){
             hint(p,prefs.getString("sync",cfg.direct()?"首次请手动预览。确认前不会修改文件。":"尚未同步"));
-            if(cfg.direct()){
-                action(p,"预览并同步",()->jsonNow(null));
-                gap(p,8);fill(p,button("修改连接设置",mint,green,this::jsonSetup));
-            }else{
-                action(p,"切换到 WebDAV JSON",this::jsonSetup);
-                hint(p,"旧版文件和本机流水都会保留。若旧文件有更新，请先同步一次。");
-                gap(p,8);fill(p,button("同步旧版加密账本",mint,green,()->syncNow("")));
-                gap(p,8);fill(p,button("旧版设置",bg,sub,()->setup(cfg!=null&&cfg.nutstore())));
-            }
-            gap(p,8);fill(p,button("断开连接",bg,sub,()->new AlertDialog.Builder(this).setTitle("断开连接？")
-                .setMessage("本机账本和云端文件都会保留。本机凭据、同步历史与上次同步前的快照将清除，请先导出所需备份。")
-                .setNegativeButton("取消",null).setPositiveButton("断开",(a,i)->run(Vault.NET,"正在断开",()->{Vault.config(app,null);return null;})).show()));
+            if(cfg.direct())action(p,"预览并同步",()->jsonNow(null));
+            else action(p,"同步旧版加密账本",()->syncNow(""));
+            gap(p,8);fill(p,button("同步设置",mint,green,()->go(Page.SYNC_SETTINGS)));
         }
         if(cfg!=null&&cfg.direct()&&Vault.file(app,"jsonbefore").getBaseFile().exists()){
             p=panel(white);txt(p,"同步前备份",17,ink,true);
@@ -353,106 +340,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         if(cfg!=null&&cfg.encrypted())hint(p,"只更新 .json.enc。原 JSON 与它独立，原系统无法直接读取密文。请妥善保管独立口令。");
         else if(cfg==null||cfg.direct())hint(p,"不加密时直接同步明文 JSON，使用私有目录。两种模式都通过 HTTPS 传输，保留预算与扩展字段。");
         hint(p,"正式流水双向同步。删除不自动传播，未核对通知留在手机。遇到冲突或疑似重复时，自动任务会暂停写入，请手动预览。");
-        if(cfg!=null&&cfg.auto){
-            CheckBox faster=new CheckBox(this);
-            faster.setText("约每 15 分钟同步（会增加流量）");
-            faster.setChecked(prefs.getBoolean("frequent",false));
-            faster.setOnCheckedChangeListener((b,on)->{prefs.edit().putBoolean("frequent",on).apply();SyncJob.schedule(app,true);});
-            fill(p,faster);
-            hint(p,"未开启高频时约每 6 小时同步一次。省电策略可能推迟后台任务。");
-        }else if(cfg!=null)hint(p,"当前为手动同步，自动同步可在连接设置中开启。");
         if(cfg!=null&&cfg.direct())hint(p,"更新已有文件需要服务器提供有效版本号并支持条件写入。遇到冲突副本，请先暂停同步并核对各版本。");
-        p=panel(white);txt(p,"青叶账本   1.7",16,ink,true);hint(p,"使用 Zip4j 2.12.0 和 Gson 2.14.0，遵循 Apache 2.0 许可。");
-    }
-    RadioGroup options(LinearLayout p,String first,String second,boolean useSecond){
-        RadioGroup group=new RadioGroup(this);group.setOrientation(RadioGroup.HORIZONTAL);
-        for(String s:new String[]{first,second}){
-            RadioButton item=new RadioButton(this);item.setId(View.generateViewId());
-            item.setText(s);item.setTextColor(ink);item.setTextSize(14);
-            group.addView(item,new RadioGroup.LayoutParams(0,-2,1));
-        }
-        group.check(group.getChildAt(useSecond?1:0).getId());fill(p,group);
-        return group;
-    }
-    void jsonSetup(){
-        final Dav.Settings old=cfg;
-        boolean custom=old!=null&&!Dav.NUT_ROOT.equals(old.base)&&!(old.nutstore()&&!old.direct());
-        LinearLayout p=box(false);pad(p,22,4,22,18);ScrollView wrap=new ScrollView(this);wrap.addView(p);
-        txt(p,"服务提供商",13,sub,false);
-        RadioGroup provider=options(p,"坚果云","自定义",custom);
-        EditText addr=input(p,"WebDAV 目录地址",false);
-        addr.setHint("https://example.org/dav/");
-        addr.setText(custom?old.base:Dav.NUT_ROOT);addr.setEnabled(custom);
-        EditText path=input(p,"JSON 文件路径 · 相对于上述目录",false);
-        path.setHint("例如 账本/流水.json");
-        if(old!=null&&old.direct())path.setText(old.path);
-        EditText user=input(p,"WebDAV 用户名",false),password=input(p,"WebDAV 密码或应用密码",true);
-        if(old!=null){
-            user.setText(old.user);
-            if(old.base.equals(addr.getText().toString()))password.setHint("同一地址及账号可留空沿用");
-        }
-        TextView providerHelp=label("",13,sub,false);fill(p,providerHelp);
-        String[] customAddress={custom?old.base:""};
-        Runnable providerNote=()->providerHelp.setText(addr.isEnabled()?
-            "请填写实际 HTTPS 目录，使用服务器认可的账号与密码。":"请填写坚果云账号和第三方应用密码。");
-        providerNote.run();
-        provider.setOnCheckedChangeListener((g,id)->{
-            boolean other=id==g.getChildAt(1).getId();
-            if(!other)customAddress[0]=addr.getText().toString();
-            password.setText("");password.setHint("");user.setText("");
-            addr.setText(other?customAddress[0]:Dav.NUT_ROOT);addr.setEnabled(other);providerNote.run();
-            if(old!=null&&old.base.equals(addr.getText().toString())){user.setText(old.user);password.setHint("同一地址及账号可留空沿用");}
-        });
-        gap(p,14);txt(p,"云端文件",13,sub,false);
-        RadioGroup mode=options(p,"不加密","加密",old!=null&&old.encrypted());
-        TextView info=label("",13,sub,false);fill(p,info);
-        LinearLayout secrets=box(false);fill(p,secrets);
-        EditText key=input(secrets,"独立账本口令 · 至少 12 个字符",true),again=input(secrets,"再次输入口令",true);
-        if(old!=null&&old.encrypted())key.setHint("原账号、地址及路径不变可留空");
-        Runnable explain=()->{
-            boolean on=mode.getCheckedRadioButtonId()==mode.getChildAt(1).getId();
-            secrets.setVisibility(on?View.VISIBLE:View.GONE);
-            info.setText(on?"自动追加 .enc。首次可从同名 JSON 建立加密副本，不删除原明文。之后只同步密文，原系统无法直接读取。口令遗失无法恢复。":
-                "直接读写已有的明文 JSON，原系统可继续使用。请放在私有目录。两种模式均使用 HTTPS 传输。");
-        };
-        mode.setOnCheckedChangeListener((g,id)->explain.run());explain.run();
-        CheckBox auto=new CheckBox(this);auto.setText("首次确认后开启定时同步");
-        auto.setChecked(old!=null&&old.direct()&&old.auto);fill(p,auto);
-        hint(p,"更换账号、目录、文件或加密模式后，需重新预览。测试读取不会保存设置或写入文件。");
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("WebDAV 连接").setView(wrap)
-            .setNegativeButton("取消",null).setNeutralButton("测试读取",null).setPositiveButton("保存",null).create();
-        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dlg.show();
-        View.OnClickListener apply=v->{
-            try{
-                boolean encrypted=mode.getCheckedRadioButtonId()==mode.getChildAt(1).getId();
-                Dav.Settings next=Dav.Settings.form(old,addr.getText().toString(),path.getText().toString(),
-                    user.getText().toString(),password.getText().toString(),encrypted,key.getText().toString(),
-                    again.getText().toString(),auto.isChecked());
-                boolean changed=old==null||!old.binding().equals(next.binding());
-                if(v==dlg.getButton(-3)){
-                    run(Vault.NET,"测试 WebDAV 读取",()->{
-                        boolean linked=!changed&&Direct.State.load(next.binding(),Vault.read(app,"jsonbaseline")).linked;
-                        String result=Direct.inspect(new Dav.Http(next),linked);
-                        runOnUiThread(()->{if(alive())dialog("读取结果",next.filename()+"\n\n"+result);});
-                        return null;
-                    });
-                    return;
-                }
-                Runnable save=()->{
-                    dlg.dismiss();run(Vault.NET,"保存 WebDAV 连接",()->{
-                        Vault.config(app,next);return "已保存，请点「预览并同步」。";
-                    });
-                };
-                if(!changed){save.run();return;}
-                new AlertDialog.Builder(this).setTitle(encrypted?"连接加密副本？":"连接明文 JSON？")
-                    .setMessage(next.base+"\n"+next.filename()+"\n\n"+
-                        (encrypted?"密文与原 JSON 独立。已有明文仍会保留。":"同步会将手机流水写入明文文件，请确认目录仅供自己使用。")+
-                        (old!=null&&old.direct()?"\n\n更换连接会清除本机同步历史与同步前快照。请先导出需要的备份。本机流水保留。":"")+
-                        "\n\n首次预览确认前不会写入云端。")
-                    .setNegativeButton("返回",null).setPositiveButton("保存",(a,i)->save.run()).show();
-            }catch(Exception ex){toast(Vault.message(ex));}
-        };
-        dlg.getButton(-1).setOnClickListener(apply);dlg.getButton(-3).setOnClickListener(apply);
     }
     void jsonNow(Direct.Decision decision){
         final Dav.Settings selected=cfg;
@@ -501,36 +389,6 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);e.setSaveEnabled(false);
         e.setInputType(InputType.TYPE_CLASS_TEXT|(secret?InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
         fill(l,e);return e;
-    }
-    void setup(boolean nut){
-        LinearLayout p=box(false);pad(p,22,4,22,16);ScrollView wrap=new ScrollView(this);wrap.addView(p);
-        if(nut)hint(p,"请使用坚果云「第三方应用管理」显示的账号和应用密码。首次同步建议只用这台手机。");
-        EditText addr=input(p,nut?"坚果云目录（已预填）":"已存在的 HTTPS 文件夹地址",false),user=input(p,nut?"坚果云账号":"WebDAV 用户名",false),
-            pass=input(p,nut?"坚果云应用密码":"网盘应用密码",true),key=input(p,"独立账本口令 · 至少 12 个字符",true),again=input(p,"再次输入账本口令",true);
-        addr.setHint("https://example.org/dav/ledger/");
-        if(nut){addr.setText(Dav.NUTSTORE);addr.setFocusable(false);addr.setCursorVisible(false);addr.setKeyListener(null);}
-        CheckBox auto=new CheckBox(this);auto.setText("开启自动同步（默认每 6 小时）");fill(p,auto);
-        if(cfg!=null){
-            addr.setText(cfg.base);user.setText(cfg.user);pass.setHint("留空沿用原应用密码");key.setHint("留空沿用原口令");auto.setChecked(cfg.auto);
-        }
-        hint(p,"初次设置请保管好账本口令。修改口令不能直接解密旧文件。如换网盘，请先断开旧连接。");
-        AlertDialog dlg=new AlertDialog.Builder(this).setTitle(nut?"连接坚果云":"连接 WebDAV").setView(wrap).setNegativeButton("取消",null).setPositiveButton("保存",null).create();
-        dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-        dlg.show();dlg.getButton(-1).setOnClickListener(v->{
-            try{
-                String password=pass.getText().toString(),secret=key.getText().toString();
-                if(!secret.equals(again.getText().toString()))throw new IOException("两次账本口令不一致");
-                if(cfg!=null){
-                    if(!addr.getText().toString().trim().equals(cfg.base)||!user.getText().toString().trim().equals(cfg.user))
-                        throw new IOException("更换地址或账号前，请先断开旧连接");
-                    if(secret.isEmpty())secret=cfg.passphrase;if(password.isEmpty())password=cfg.password;
-                }
-                Dav.Settings s=new Dav.Settings(addr.getText().toString(),user.getText().toString(),password,secret,auto.isChecked());
-                if(nut&&!s.nutstore())throw new IOException("坚果云地址不正确，已停止保存");
-                dlg.dismiss();
-                run(Vault.NET,"正在保存",()->{Vault.config(app,s);return "配置已加密保存，请点「同步旧版加密账本」验证。";});
-            }catch(Exception ex){toast(Vault.message(ex));}
-        });
     }
     interface Task {String work()throws Exception;}
     void run(ExecutorService executor,String title,Task task){
@@ -635,7 +493,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 int[] v=Vault.add(app,b.lines);
                 String note=b.platform+" · 新增 "+v[0]+"，更新 "+v[1]+"，重复 "+v[2]+"，异常 "+b.bad;
                 prefs.edit().putString("import",Book.stamp(Book.now()).substring(0,16)+"\n"+note).apply();
-                runOnUiThread(()->{if(alive()){month=dest;page=0;limit=35;filter=0;scroll.scrollTo(0,0);}});
+                runOnUiThread(()->showMonth(dest));
                 return note;
             })).show();
     }

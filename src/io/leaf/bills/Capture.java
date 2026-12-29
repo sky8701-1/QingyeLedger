@@ -78,10 +78,10 @@ public final class Capture extends NotificationListenerService {
     public void onNotificationPosted(StatusBarNotification sbn){
         if(sbn==null||Rules.source(sbn.getPackageName())==null)return;
         Context c=getApplicationContext();
-        Rules.Config config=RuleSettings.get(Vault.info(c));
+        Rules.Config config=NotificationPreferences.rules(Vault.info(c));
         if(!config.accepts(sbn.getPackageName()))return;
         String token=Diagnostics.session(c);
-        boolean enabled=Vault.info(c).getBoolean("capture",true);
+        boolean enabled=NotificationPreferences.captureEnabled(Vault.info(c));
         if(!enabled&&token.isEmpty())return;
         Rules.Input collected;
         try{collected=collect(sbn);}
@@ -94,11 +94,11 @@ public final class Capture extends NotificationListenerService {
         Vault.IO.execute(()->process(c,in,config,enabled,token,window));
     }
     static void process(Context c,Rules.Input in,Rules.Config config,boolean enabled,String token,long window){
-        if(!RuleSettings.get(Vault.info(c)).accepts(in.pkg))return;
+        if(!NotificationPreferences.rules(Vault.info(c)).accepts(in.pkg))return;
         Book.Probe p;
         try{p=Rules.analyze(in,config);}
         catch(RuntimeException ex){p=new Book.Probe().reject("通知格式异常，解析失败");}
-        String skip=!enabled||!Vault.info(c).getBoolean("capture",true)?"自动记账已暂停，仅诊断":"";
+        String skip=!enabled||!NotificationPreferences.captureEnabled(Vault.info(c))?"自动记账已暂停，仅诊断":"";
         if(in.group&&!p.pending)skip="系统分组摘要，不重复记账";
         if(!in.privateText&&in.title.isEmpty()&&in.body().isEmpty())skip="未收到可读取的通知字段";
         String outcome="";

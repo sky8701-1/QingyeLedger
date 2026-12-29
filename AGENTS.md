@@ -6,11 +6,12 @@
 
 本机仓库根目录为 `D:\QingyeLedger\work\Ledger`。项目用 PowerShell 脚本和 JDK 17 构建，源码兼容 Java 8。安卓包名、版本和 API 级别以 `AndroidManifest.xml` 为准。
 
-安卓与共享代码位于 `src/io/leaf/bills/`。
+安卓与共享代码位于 `src/io/leaf/bills/`，安卓设置页集中在 `settings/io/leaf/bills/`。两个源码目录使用同一个 Java 包，`build.ps1` 会一起编译。
 
 | 修改范围 | 主要入口 |
 | --- | --- |
-| 安卓界面与资源 | `Main.java`、`RuleSettings.java`、`ReviewPanel.java`、`Monitor.java` 和根目录 `res/` |
+| 安卓界面、导航与资源 | `Main.java`、`Page.java`、`ReviewPanel.java` 和根目录 `res/` |
+| 设置首页、识别规则、通知诊断与同步设置 | `settings/io/leaf/bills/` 下的 `SettingsPage.java`、`RuleSettings.java`、`Monitor.java`、`SyncSettings.java`，通知偏好由 `NotificationPreferences.java` 读写 |
 | 通知采集、识别、人工核对 | `Capture.java` → `Rules.java` → `Inbox.java` 或 `Book.java` |
 | 本机加密存储和诊断 | `Vault.java`、`Diagnostics.java`、`Trace.java` |
 | 流水模型、账单导入与去重 | `Book.java`、`Bills.java` |

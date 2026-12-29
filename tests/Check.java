@@ -121,11 +121,27 @@ public class Check {
         failure(()->Dav.version("*",true),"wildcard refused on Nutstore");
         failure(()->Dav.version("1,2",true),"multiple validators refused on Nutstore");
         failure(()->Dav.version("x\nz",true),"multiline version refused");
+        testPages();
         TraceCheck.run();
         RuleCheck.run();
         if("offline".equals(args[1]))DirectCheck.run(null,null);
         else transport(args[1],b,ali);
         System.out.println("TOTAL PASS "+tests);
+    }
+
+    static void testPages(){
+        List<Page> tabs=new ArrayList<>();
+        for(Page page:Page.values())if(page.parent==null)tabs.add(page);
+        ok(tabs.equals(Arrays.asList(Page.HOME,Page.CAPTURE,Page.CLOUD,Page.SETTINGS)),
+            "settings subpages keep the four bottom tabs in order");
+        for(Page page:Arrays.asList(Page.WORDS,Page.BANKS,Page.DIAGNOSTICS,Page.SYNC_SETTINGS)){
+            ok(page.tab()==Page.SETTINGS&&page.parent==Page.SETTINGS,
+                page+" highlights and returns to settings");
+        }
+        ok(!Page.SETTINGS.needsLedger()&&!Page.WORDS.needsLedger()&&!Page.BANKS.needsLedger()&&!Page.DIAGNOSTICS.needsLedger(),
+            "notification settings stay available after ledger read errors");
+        ok(Page.CLOUD.needsLedger()&&Page.SYNC_SETTINGS.needsLedger(),
+            "both WebDAV entry points require a successful load");
     }
 
     static void testHistory(Path dir,Bills ali)throws Exception{

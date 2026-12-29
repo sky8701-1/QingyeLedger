@@ -31,7 +31,7 @@ final class Monitor {
     }
     void visit(){
         forgetPreviews();fetching=false;unreadable=false;
-        if(a.page!=4||Diagnostics.observer.get()!=this||!Diagnostics.enabled(a.app))return;
+        if(a.page!=Page.DIAGNOSTICS||Diagnostics.observer.get()!=this||!Diagnostics.enabled(a.app))return;
         final long id=window=++counter;fetching=true;
         Vault.IO.execute(()->{
             Trace.Journal loaded=null;
@@ -46,36 +46,26 @@ final class Monitor {
         });
     }
     void arrived(Trace.Entry e){
-        if(window==0||a.page!=4||!a.alive())return;
+        if(window==0||a.page!=Page.DIAGNOSTICS||!a.alive())return;
         if(e.window!=window)e.foreground="";
         journal.append(e);
         a.render(true);
     }
     void stateChanged(){
-        if(a.alive()&&a.page!=0&&a.page!=2)a.render(true);
+        if(a.alive()&&(a.page==Page.CAPTURE||a.page==Page.SETTINGS||a.page==Page.DIAGNOSTICS))a.render(true);
     }
-    String listener(){
-        return !a.allowed()?"未授权通知访问":Capture.connected?"监听已连接":"已授权，等待系统连接";
-    }
-    void settings(){
-        a.title("设置","青叶账本 1.7   /   本机");
-        a.rules.settings();
+    void section(){
         boolean on=Diagnostics.enabled(a.app);
         LinearLayout p=a.panel(a.white),line=a.box(true);a.fill(p,line);
         a.weight(line,a.label("通知诊断",19,a.ink,true));
         Switch toggle=new Switch(a);toggle.setChecked(on);toggle.setContentDescription("通知诊断");
         line.addView(toggle);toggle.setOnClickListener(v->{toggle.setChecked(on);confirm(!on,false);});
-        a.hint(p,on?"诊断已开启 · 仅此手机":"默认关闭。开启后可查看通知详情、过滤原因和监听记录，或在本机模拟测试。");
+        a.hint(p,on?"诊断已开启 · 仅此手机":"默认关闭。开启后可查看通知详情和过滤原因。模拟测试无需通知使用权。");
         a.hint(p,"最近 100 条诊断记录在本机加密保存，不加入账本导出、坚果云或其他 WebDAV 同步。关闭诊断会清除日志。");
         if(on){
-            a.action(p,"打开通知诊断中心",()->{filter=0;limit=12;a.go(4);});
+            a.action(p,"打开通知诊断中心",()->{filter=0;limit=12;a.go(Page.DIAGNOSTICS);});
             a.gap(p,8);a.fill(p,a.button("清空诊断日志",a.bg,a.amber,()->confirm(true,true)));
         }
-        p=a.panel(a.white);
-        a.txt(p,"通知使用权",17,a.ink,true);
-        a.hint(p,listener()+"  ·  "+(a.prefs.getBoolean("capture",true)?"自动记账开启":"自动记账暂停"));
-        a.action(p,"管理系统通知权限",a::permission);
-        a.hint(p,"模拟测试不要求通知使用权。关闭诊断不会改变正常记账或 WebDAV 设置。");
     }
     void confirm(boolean enable,boolean clear){
         String title=clear?"清空本机诊断日志？":enable?"开启通知诊断？":"关闭诊断并清空日志？";
@@ -89,7 +79,7 @@ final class Monitor {
                     a.runOnUiThread(()->{
                         if(a.alive()){
                             filter=0;limit=12;
-                            if(!clear)a.go(enable?4:3);else a.go(a.page);
+                            if(!clear)a.go(enable?Page.DIAGNOSTICS:Page.SETTINGS);else a.go(a.page);
                         }
                     });
                     return clear?"诊断日志已清空":enable?"本机诊断已开启":"诊断已关闭，日志已清空";
@@ -98,19 +88,16 @@ final class Monitor {
     }
     void center(){
         if(!Diagnostics.enabled(a.app)){
-            a.title("通知诊断已关闭","开启后才能查看日志和模拟测试。");a.action(a.content,"返回设置",()->a.go(3));return;
+            a.hint(a.content,"通知诊断已关闭。开启后才能查看日志和模拟测试。");return;
         }
-        LinearLayout head=a.box(true);a.fill(a.content,head);
-        a.weight(head,a.label("通知诊断",25,a.ink,true));
-        head.addView(a.button("诊断设置",a.mint,a.green,()->a.go(3)));a.gap(a.content,14);
         LinearLayout p=a.panel(a.green);
-        a.txt(p,listener(),19,a.white,true);
+        a.txt(p,a.settings.listener(),19,a.white,true);
         a.gap(p,8);
         a.txt(p,"最近连接   "+Trace.time(journal.connected)+"\n最近断开   "+Trace.time(journal.disconnected),13,0xffd0ebda,false);
-        boolean active=a.prefs.getBoolean("capture",true);
+        boolean active=a.settings.captureEnabled();
         a.gap(p,7);a.txt(p,active?"自动记账已开启":"自动记账已暂停 · 仅诊断",13,0xffe0f5ae,true);
-        if(!a.allowed()||!Capture.connected){
-            a.gap(p,10);a.fill(p,a.button("检查系统通知权限",a.mint,a.green,a::permission));
+        if(!a.settings.allowed()||!Capture.connected){
+            a.gap(p,10);a.fill(p,a.button("检查系统通知权限",a.mint,a.green,a.settings::permission));
         }
         a.gap(p,12);a.fill(p,a.button("模拟支付通知",a.white,a.green,this::simulate));
         if(unreadable||a.prefs.getBoolean(Diagnostics.ERROR,false)){
@@ -209,7 +196,7 @@ final class Monitor {
             .setPositiveButton("测试解析",(d,i)->{
                 String token=Diagnostics.session(a.app);if(token.isEmpty())return;
                 String pkg=packages.get(source.getSelectedItemPosition());
-                Rules.Config config=RuleSettings.get(a.prefs);
+                Rules.Config config=NotificationPreferences.rules(a.prefs);
                 if(Rules.BANKS.containsKey(pkg))config.banks.add(pkg);
                 Trace.Entry e=Trace.simulate(pkg,title.getText().toString(),body.getText().toString(),System.currentTimeMillis(),config);
                 filter=0;limit=12;

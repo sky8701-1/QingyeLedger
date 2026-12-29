@@ -15,7 +15,7 @@ $BuildTools=(Resolve-Path -LiteralPath $BuildTools).Path
 $AndroidJar=(Resolve-Path -LiteralPath $AndroidJar).Path
 $build = Join-Path $PSScriptRoot ("build\"+[guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path "$build\classes","$build\dex",$KeyDir -Force | Out-Null
-$files = @(Get-ChildItem -Recurse -File -Filter '*.java' -LiteralPath src | ForEach-Object { $_.FullName })
+$files = @(Get-ChildItem -Recurse -File -Filter '*.java' -LiteralPath src,settings | ForEach-Object { $_.FullName })
 Invoke-BuildTool "$BuildTools\aapt2.exe" @("compile","--dir","res","-o","$build\resources.zip")
 Invoke-BuildTool "$BuildTools\aapt2.exe" @("link","-o","$build\app.apk","-I",$AndroidJar,"--manifest","AndroidManifest.xml","$build\resources.zip")
 Invoke-BuildTool "$bin\javac.exe" (@("-encoding","UTF-8","-source","8","-target","8","-bootclasspath","$AndroidJar;$BuildTools\core-lambda-stubs.jar","-cp","lib\zip4j.jar;lib\gson.jar","-d","$build\classes")+$files)

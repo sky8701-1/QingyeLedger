@@ -2,6 +2,13 @@
 
 适用于 Android 9 及以上，包名 io.leaf.bills。保留手工记账、编辑收支、导入历史 JSON 或 CSV、导入微信和支付宝官方账单及通用 WebDAV 双向同步。桌面工具只读并可导出 CSV。
 
+## 设置入口
+
+手机底部「设置」集中管理自动记账、识别规则、通知诊断和云端同步。过滤词、银行通知、诊断中心和同步设置各有子页，点「返回设置」或使用系统返回键回到设置首页。
+
+- 「自动记账」保留通知权限、暂停或继续识别的快捷操作，以及账单导入和恢复记录。
+- 「设置 → 同步设置」可配置 WebDAV、打开旧版账本、调整定时同步频率或断开连接。预览并同步、处理冲突和另存同步前备份仍在「云端同步」。
+
 ## 识别与核对
 
 - Capture 根据来源和用户设置采集安卓通知。Rules.Input 分离标题、正文、展开正文和可读的辅助字段，先检查敏感标记。包含验证码或密码等标记的内容不会产生流水或人工核对项。停用过滤词不影响这项保护。
@@ -43,7 +50,8 @@
 
 ## 文件与构建
 
-- src/io/leaf/bills 下的 Book 处理匹配和导出，Bills 解析文件，Dav 负责同步。Vault 管理本机加密存储，Capture 是通知监听服务，SyncJob 是系统定时任务，Main 是手机界面。
+- `src/io/leaf/bills/` 下的 Book 处理匹配和导出，Bills 解析文件，Dav 负责同步。Vault 管理本机加密存储，Capture 是通知监听服务，SyncJob 是系统定时任务。Main 承载手机界面，Page 定义底部导航和子页归属。
+- `settings/io/leaf/bills/` 集中维护安卓设置。SettingsPage 组织首页、权限和子页，RuleSettings 管理识别规则，Monitor 展示通知诊断，SyncSettings 管理 WebDAV 与定时同步。通知采集、模拟和设置界面共用 NotificationPreferences。构建脚本将 `src/` 和 `settings/` 作为同一 Java 包的两个源码根目录。
 - desktop/Reader.java 是电脑端只读取账工具。它调用 GET，保存 CSV 时拒绝覆盖已有文件。
 - 本地 JSON 流式读取使用 Gson 2.14.0，电脑端同时打包 Error Prone 2.48.0 的 CheckReturnValue 注解。依赖来自本机 Apache Maven 分发包，均以 Apache 2.0 许可提供，见 lib 目录。
 - lib/zip4j.jar 是 Maven Central 的 net.lingala.zip4j:zip4j:2.12.0。SHA-256 为 952CB751CD8EA7EC0397EDC598BA8C9C772BDB4AB8CAF4AA36F32653F0CE8CFA。项目见 [Zip4j](https://github.com/srikanth-lingala/zip4j)，作者 Srikanth Reddy Lingala。许可证见 lib/LICENSE-2.0.txt。本项目不修改该库的源码。
