@@ -128,6 +128,8 @@ public class Check {
         CategoryCheck.run();
         AiClientCheck.run("offline".equals(args[1]));
         AiPromptCheck.run();
+        UpdateReleaseCheck.run();
+        UpdateDownloadCheck.run();
         testCategoryMemory();
         TraceCheck.run();
         RuleCheck.run();
@@ -243,6 +245,7 @@ public class Check {
         s.start();
         try{
             AiClientCheck.https(s);
+            UpdateReleaseCheck.https(s);
             String url="https://127.0.0.1:"+s.getAddress().getPort()+"/personal";
             Dav.Settings cfg=new Dav.Settings(url,"user","pass",secret,true);
             ok(Dav.Settings.decode(cfg.encode()).auto,"settings round trip");

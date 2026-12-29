@@ -46,6 +46,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         app = getApplicationContext();
+        if (state != null) settings.updates.pending = state.getString("pendingInstall");
         prefs = Vault.info(app);
         themeMode = clampTheme(prefs.getInt(Theme.PREF_KEY, Theme.FOLLOW));
         t = Theme.of(Theme.isDark(this, themeMode));
@@ -170,6 +171,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
     @Override public void onSaveInstanceState(Bundle state) {
         state.putBoolean("space", page == Page.SPACE);
+        state.putString("pendingInstall", settings.updates.pending);
         super.onSaveInstanceState(state);
     }
 
@@ -189,6 +191,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     }
 
     @Override public void onDestroy() {
+        settings.updates.close();
         space.destroy();
         super.onDestroy();
     }
@@ -949,6 +952,10 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
     @Override public void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req == AppUpdates.INSTALL_ACCESS) {
+            settings.updates.onAccessResult();
+            return;
+        }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (!"content".equals(uri.getScheme())) { toast("请选择系统文件管理器中的文件"); return; }

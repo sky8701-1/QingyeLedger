@@ -14,6 +14,7 @@ final class SettingsPage {
     final CaptureSettings capture;
     final CategorySettings categories;
     final Monitor monitor;
+    final AppUpdates updates;
 
     SettingsPage(Main owner) {
         a = owner;
@@ -22,6 +23,7 @@ final class SettingsPage {
         rules = new RuleSettings(a);
         monitor = new Monitor(a);
         sync = new SyncSettings(a);
+        updates = new AppUpdates(a);
     }
 
     void show() {
@@ -81,6 +83,11 @@ final class SettingsPage {
         Ui.Segmented seg = Ui.segmented(a, Theme.MODE_LABELS, a.themeMode, false, a::setThemeMode);
         a.fill(appear, seg.view);
 
+        String version = updates.installed();
+        a.fill(a.content, Ui.sectionHeader(a, "应用更新"));
+        navRow(a, Ui.listCard(a, a.content), Icons.Kind.REFRESH, a.t.tint, a.t.tintInk,
+            "检查更新", "当前版本 " + version + "  ·  点击检查 GitHub 新版", updates::check);
+
         LinearLayout footer = a.box(false);
         footer.setGravity(Gravity.CENTER_HORIZONTAL);
         a.pad(footer, 12, 8, 12, 10);
@@ -88,7 +95,7 @@ final class SettingsPage {
         logo.setImageDrawable(Icons.leaf(a, 28));
         footer.addView(logo, new LinearLayout.LayoutParams(a.d(28), a.d(28)));
         a.gap(footer, 8);
-        TextView ver = a.label("青叶账本  1.8", 14, a.t.ink, true);
+        TextView ver = a.label("青叶账本  " + version, 14, a.t.ink, true);
         ver.setGravity(Gravity.CENTER);
         footer.addView(ver);
         a.gap(footer, 4);
