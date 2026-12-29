@@ -4,6 +4,7 @@ package io.leaf.bills;
 enum Page {
     HOME("月度账本"),
     STATS("统计"),
+    SPACE("空间"),
     SETTINGS("设置"),
     CAPTURE("自动记账", SETTINGS),
     CLOUD("云端同步", SETTINGS),

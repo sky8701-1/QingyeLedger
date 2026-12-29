@@ -56,7 +56,7 @@ final class SettingsPage {
         rules.section();
         monitor.section();
 
-        a.txt(a.content,"关于青叶账本   1.7",16,a.ink,true);
+        a.txt(a.content,"关于青叶账本   1.8",16,a.ink,true);
         a.hint(a.content,"使用 Zip4j 2.12.0 和 Gson 2.14.0，遵循 Apache 2.0 许可。");
     }
 

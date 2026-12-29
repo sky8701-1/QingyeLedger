@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.7 记账、统计、智能分类与同步</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.8 记账、统计、空间与同步</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f6f1;color:#1a3c32;font:16px/1.78 "Microsoft YaHei","PingFang SC",sans-serif;margin:0}
 main{max-width:830px;margin:auto;padding:27px 16px 50px}header,section{padding:clamp(18px,5vw,38px);border-radius:23px;margin-bottom:18px;background:white}header{background:#125748;color:#fff}header p{color:#dceee4;font-size:17px}
@@ -10,7 +10,13 @@ code{font-family:Consolas,monospace;overflow-wrap:anywhere;font-size:.92em}small
 a{color:#125748}summary{cursor:pointer;font-weight:650}details{padding:12px 0;border-bottom:1px solid #e2e8e1}details p{margin-top:10px}footer{padding:0 12px;font-size:13px;color:#526961}
 @media print{body{background:white;font-size:11pt}main{padding:0}section,header{padding:10pt;margin:0}header,header p,.tag{background:white;color:#125748}details>*{display:block!important}h2,h3{break-after:avoid}}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border-bottom:1px solid #dfebe3;padding:10px 8px;text-align:left;vertical-align:top}th{background:#eff6ec}td:first-child{min-width:5em}@media(max-width:480px){table{font-size:13px}th,td{padding:8px 4px}} </style></head><body><main>
-<header><div class="tag">青叶账本　/　ANDROID 1.7</div><h1>记账与查看收支</h1><p>在底部「月度账本」记一笔、导入账单或核对通知。点「统计」查看收支变化，点「设置」管理自动记账、云端同步和智能分类。</p></header>
+<header><div class="tag">青叶账本　/　ANDROID 1.8</div><h1>记账与查看收支</h1><p>在底部「月度账本」记一笔、导入账单或核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步和智能分类。</p></header>
+<section><h2>在「空间」打开自己的网页</h2>
+<ol><li>点底部「空间」，在「网页地址」填入最终页面地址。例如填写 <code>http://192.0.2.10:8080/board/</code> 时，「端口」留空即可。也可填 <code>http://192.0.2.10/board/</code>，在「端口」单独填 <code>8080</code>。请换成自己的地址和端口（1–65535）。</li>
+<li>点「保存并打开」。省略协议时默认使用 HTTPS。如果服务只支持 HTTP，记得写上 <code>http://</code>，首次保存时需确认风险。</li>
+<li>点顶部「刷新」重新加载网页，点「配置」修改或清除地址。按手机返回键可回到上一页。主页面只能在同一协议、主机和端口内跳转。</li></ol>
+<p>地址单独保存在手机上，不随账本同步。青叶账本不会把流水发给网页，也不向网页开放本机文件或原生接口。修改协议、主机或端口时会清理空间的 Cookie 和网页本地存储，可能需要重新登录。</p>
+<aside><em>优先使用 HTTPS</em>　HTTP 明文内容可能被窃听或篡改，仅在可信网络使用。请勿在地址中写入密码或令牌。</aside></section>
 <section><h2>查看月度和年度统计</h2>
 <ol><li>点底部「统计」，选「月度」或「年度」，点日期切换月份或年份。所选期间没有正式流水时，可点「查看示例」试用图表。示例仅在内存中供只读查看，不写入账本，也不导出或同步。点「退出示例」即可返回。</li>
 <li>在趋势图上方切换「支出」「收入」「退款」。月度总额与上月对比，年度总额与上年对比。点按或左右滑动柱状图，可查看某一天或某个月的金额。</li>
@@ -85,7 +91,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <p>两种模式都用 HTTPS 传输，均可预览、去重、逐笔处理冲突和定时同步。先备份真实账本。使用私有目录，请勿分享账本、凭据或口令。</p>
 <aside><em>切换模式时</em>　手机只同步所选文件。已有明文不会自动删除或继续跟随密文更新。切回不加密后，确认同步可能会把手机流水写入明文。若需原程序自动接收更改，请始终使用它实际读写的 JSON，避免选择一次性导出的副本。</aside></section>
 <section><h2>连接手机和服务器</h2>
-<ol><li>覆盖安装 <code>Qingye-1.7.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
+<ol><li>覆盖安装 <code>Qingye-1.8.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
 <li>进入「设置 → 云端同步」，点「配置 WebDAV」。已有 JSON 连接点「修改连接设置」。旧版 <code>.bin</code> 账本的连接和切换选项也在此页。</li></ol>
 <h3>坚果云预设</h3><p>目录预填 <code>https://dav.jianguoyun.com/dav/</code>。填写坚果云账号及<a href="https://help.jianguoyun.com/?p=2064">第三方应用密码</a>。原程序在服务器上运行时，由现有坚果云客户端同步实际账本目录，等待文件上传完成。</p>
 <h3>自定义 WebDAV</h3><p>填入服务器的 HTTPS 目录，例如 <code>https://example.org:8443/dav/</code>，再填 WebDAV 用户名和密码。若服务器直接提供实际账本的 WebDAV 访问，可跳过坚果云，无需青叶服务。原程序应能重新读取外部更新，避免缓存旧数据覆盖文件。</p>
@@ -108,5 +114,5 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <aside>服务器若忽略条件写入，或其他程序尚有未上传的离线改动，仍可能发生覆盖或产生冲突副本。请暂停写入，备份并核对各个版本，再恢复定时同步。</aside></section>
 <section><h2>电脑只读核对</h2><p>用 Java 8 或更高版本运行 <code>Qingye-Reader-1.7.jar</code>，选择「WebDAV 账本」，填写与手机相同的目录、文件路径以及加密选项。也能打开本机 JSON、CSV、.json.enc 和旧版 .bin 文件。工具只读云端，导出的 CSV 为明文。无需在服务器上运行。</p>
 <small>安装包 SHA-256<br><code>APK_DIGEST</code></small></section>
-<footer>青叶账本 1.7　·　已在本机模拟 HTTPS 服务验证，真实服务器请先进行一次往返核对。</footer></main></body></html>
+<footer>青叶账本 1.8　·　连接真实服务器后，请先进行一次往返核对。</footer></main></body></html>
 

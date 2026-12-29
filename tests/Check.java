@@ -123,6 +123,7 @@ public class Check {
         failure(()->Dav.version("1,2",true),"multiple validators refused on Nutstore");
         failure(()->Dav.version("x\nz",true),"multiline version refused");
         testPages();
+        SpaceAddressCheck.run();
         StatsCheck.run();
         CategoryCheck.run();
         AiClientCheck.run("offline".equals(args[1]));
@@ -138,8 +139,8 @@ public class Check {
     static void testPages(){
         List<Page> tabs=new ArrayList<>();
         for(Page page:Page.values())if(page.parent==null)tabs.add(page);
-        ok(tabs.equals(Arrays.asList(Page.HOME,Page.STATS,Page.SETTINGS)),
-            "ledger, statistics and settings in bottom navigation");
+        ok(tabs.equals(Arrays.asList(Page.HOME,Page.STATS,Page.SPACE,Page.SETTINGS))&&!Page.SPACE.needsLedger(),
+            "space is an independent tab between statistics and settings, even if the ledger cannot load");
         ok(Page.AI.parent==Page.CATEGORIES&&Page.AI.tab()==Page.SETTINGS&&Page.AI.needsLedger(),
             "AI connections are nested under categories and keep the settings tab");
         for(Page page:Arrays.asList(Page.CAPTURE,Page.CLOUD,Page.CATEGORIES,Page.WORDS,Page.BANKS,Page.DIAGNOSTICS)){

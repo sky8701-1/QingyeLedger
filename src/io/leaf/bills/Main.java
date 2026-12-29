@@ -31,6 +31,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     Dav.Settings cfg;
     final SettingsPage settings=new SettingsPage(this);
     final StatsPage stats=new StatsPage(this);
+    SpacePage space;
     final ReviewPanel reviewPanel=new ReviewPanel(this);
     String[] filters={"全部","支出","收入","退款","待核对"};
     public void onCreate(Bundle state){
@@ -47,12 +48,20 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
         content=box(false);pad(content,19,22,19,24);
         scroll.addView(content,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        space=new SpacePage(this,root);
+        if(state!=null&&state.getBoolean("space"))page=Page.SPACE;
         nav=box(true);nav.setBackgroundColor(white);pad(nav,10,8,10,8);root.addView(nav,new LinearLayout.LayoutParams(-1,-2));
         setContentView(root);render(false);
     }
-    public void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(this);settings.monitor.resume();refresh(true);}
-    public void onPause(){settings.monitor.pause();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onPause();}
+    public void onSaveInstanceState(Bundle state){
+        state.putBoolean("space",page==Page.SPACE);
+        super.onSaveInstanceState(state);
+    }
+    public void onResume(){super.onResume();space.resume();prefs.registerOnSharedPreferenceChangeListener(this);settings.monitor.resume();refresh(true);}
+    public void onPause(){space.pause();settings.monitor.pause();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onPause();}
+    public void onDestroy(){space.destroy();super.onDestroy();}
     public void onBackPressed(){
+        if(page==Page.SPACE){if(!space.back())go(Page.HOME);return;}
         if(page==Page.STATS&&stats.exitSample())return;
         if(page.parent!=null)go(page.parent);else super.onBackPressed();
     }
@@ -133,8 +142,13 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             if(tab.parent!=null)continue;
             if(nav.getChildCount()>0)gap(nav,4);
             boolean selected=page.tab()==tab;
-            weight(nav,button(tab.title,selected?mint:white,selected?green:sub,()->go(tab)));
+            TextView item=button(tab.title,selected?mint:white,selected?green:sub,()->go(tab));
+            item.setSelected(selected);
+            weight(nav,item);
         }
+        scroll.setVisibility(page==Page.SPACE?View.GONE:View.VISIBLE);
+        space.setVisible(page==Page.SPACE);
+        if(page==Page.SPACE)return;
         if(loading){title("青叶账本","正在打开本机加密账本…");return;}
         if(!error.isEmpty()&&page.needsLedger()){
             title("暂时无法读取",error);
