@@ -11,11 +11,13 @@ final class SettingsPage {
     private final RuleSettings rules;
     private final SyncSettings sync;
     final CaptureSettings capture;
+    final CategorySettings categories;
     final Monitor monitor;
 
     SettingsPage(Main owner){
         a=owner;
         capture=new CaptureSettings(a);
+        categories=new CategorySettings(a);
         rules=new RuleSettings(a);
         monitor=new Monitor(a);
         sync=new SyncSettings(a);
@@ -34,6 +36,7 @@ final class SettingsPage {
         switch(a.page){
             case CAPTURE: capture.show();break;
             case CLOUD: sync.show();break;
+            case CATEGORIES: categories.show();break;
             case WORDS: rules.words();break;
             case BANKS: rules.banks();break;
             case DIAGNOSTICS: monitor.center();break;
@@ -46,10 +49,8 @@ final class SettingsPage {
         LinearLayout p=a.panel(a.white);
         a.pad(p,7,4,7,4);
         entry(p,Page.CAPTURE,capture.status());
-        View line=new View(a);
-        line.setBackgroundColor(a.muted);
-        p.addView(line,new LinearLayout.LayoutParams(-1,a.d(1)));
         entry(p,Page.CLOUD,sync.status());
+        entry(p,Page.CATEGORIES,categories.status());
 
         rules.section();
         monitor.section();
@@ -59,6 +60,11 @@ final class SettingsPage {
     }
 
     private void entry(LinearLayout panel,Page page,String summary){
+        if(panel.getChildCount()>0){
+            View line=new View(a);
+            line.setBackgroundColor(a.muted);
+            panel.addView(line,new LinearLayout.LayoutParams(-1,a.d(1)));
+        }
         LinearLayout row=a.box(true),details=a.box(false);
         a.pad(row,10,12,10,12);
         a.weight(row,details);

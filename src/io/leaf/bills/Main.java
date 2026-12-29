@@ -30,6 +30,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     String error="";
     Dav.Settings cfg;
     final SettingsPage settings=new SettingsPage(this);
+    final StatsPage stats=new StatsPage(this);
     final ReviewPanel reviewPanel=new ReviewPanel(this);
     String[] filters={"全部","支出","收入","退款","待核对"};
     public void onCreate(Bundle state){
@@ -51,7 +52,10 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     }
     public void onResume(){super.onResume();prefs.registerOnSharedPreferenceChangeListener(this);settings.monitor.resume();refresh(true);}
     public void onPause(){settings.monitor.pause();prefs.unregisterOnSharedPreferenceChangeListener(this);super.onPause();}
-    public void onBackPressed(){if(page.parent!=null)go(page.parent);else super.onBackPressed();}
+    public void onBackPressed(){
+        if(page==Page.STATS&&stats.exitSample())return;
+        if(page.parent!=null)go(page.parent);else super.onBackPressed();
+    }
     public void onSharedPreferenceChanged(SharedPreferences p,String k){
         if("updated".equals(k)||"reviews".equals(k)||"last".equals(k)||"sync".equals(k)||"error".equals(k))refresh(true);
     }
@@ -64,7 +68,11 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 Inbox inbox;
                 try{inbox=Vault.inbox(app);}catch(Exception problem){inbox=null;}
                 final Inbox q=inbox;
+                Map<String,String> memory;
+                try{memory=CategorySettings.read(app);}catch(Exception problem){memory=null;}
+                final Map<String,String> learned=memory;
                 runOnUiThread(()->{if(alive()&&n==request){
+                    settings.categories.loaded(learned);
                     reviewPanel.box=q==null?new Inbox():q;reviewPanel.error=q==null;
                     book=b;visible=rows;cfg=c;loading=false;error="";render(keep);
                 }});
@@ -106,6 +114,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     void dialog(String h,String s){new AlertDialog.Builder(this).setTitle(h).setMessage(s).setPositiveButton("知道了",null).show();}
     void go(Page next){
+        if(next!=Page.STATS)stats.leave();
         page=next;limit=35;reviewPanel.limit=10;
         settings.monitor.visit();
         render(false);
@@ -130,6 +139,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             action(content,"重试",()->refresh(false));
             if(page.parent!=null)action(content,"返回设置",()->go(page.parent));
         }else if(page==Page.HOME)home();
+        else if(page==Page.STATS)stats.show();
         else settings.show();
         scroll.post(()->scroll.scrollTo(0,y));
     }
@@ -200,7 +210,11 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 logo.setBackground(shape(wx?mint:0xffe3efff,11));row.addView(logo,new LinearLayout.LayoutParams(d(35),d(35)));gap(row,10);
                 LinearLayout desc=box(false);weight(row,desc);
                 TextView main=label(r.title(),15,ink,true);main.setMaxLines(1);main.setEllipsize(android.text.TextUtils.TruncateAt.END);fill(desc,main);
-                gap(desc,4);txt(desc,r.local()?"本地 · "+r.category+" · "+r.direction():stamp.substring(11,16)+"  "+(r.notice?"待核对":r.refund?"正式退款":"正式账单"),12,r.notice?amber:sub,false);
+                String cat=settings.categories.resolver().apply(r);
+                String source=r.local()?"本地 · "+r.direction():stamp.substring(11,16)+"  "+(r.notice?"待核对":"正式账单");
+                gap(desc,4);
+                TextView info=label(r.local()&&cat.equals(r.direction())?source:source+" · "+cat,12,r.notice?amber:sub,false);
+                info.setMaxLines(1);info.setEllipsize(android.text.TextUtils.TruncateAt.END);fill(desc,info);
                 gap(row,6);row.addView(label((r.refund||r.income?"+":"−")+Book.money(r.fen),16,r.refund||r.income?green:ink,true));
                 row.setOnClickListener(v->detail(r));
             }
@@ -209,13 +223,22 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         fill(content,button("导出全部月份 CSV",white,green,this::exportPrompt));
     }
     void detail(Book.Row r){
+        CategorySettings categories=settings.categories;
+        String cat=categories.resolver().apply(r);
+        boolean inferred=!r.refund&&categories.enabled()&&!cat.equals(CategorySettings.original(r));
         String s=r.platform+"  ·  "+r.source()+"\n"+r.displayTime()+
             "\n"+r.direction()+"  ¥ "+Book.money(r.fen)+"\n"+r.state+
             (r.local()?"\n原始 ID  "+r.localId+(r.createdMs>0?"\n创建于  "+r.creationTime():""):"")+
-            (r.category.isEmpty()?"":"\n"+r.category)+(r.detail.isEmpty()?"":"\n"+r.detail)+(r.order.isEmpty()?"":"\n交易单号  "+r.order);
+            "\n分类  "+cat+(inferred?"  ·  智能分类":"")+
+            (inferred&&!r.category.isEmpty()?"\n原分类  "+r.category:"")+
+            (r.detail.isEmpty()?"":"\n"+r.detail)+(r.order.isEmpty()?"":"\n交易单号  "+r.order);
         AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle(r.local()?"本地流水详情":r.title()).setMessage(s).setPositiveButton("关闭",null);
         if(r.notice)b.setNegativeButton("忽略这条通知",(a,i)->hide(r,false));
         else if(r.local())b.setNegativeButton("编辑",(a,i)->edit(r));
+        if(!r.refund&&categories.enabled()&&!categories.failed&&Categories.generic(r.category)){
+            String key=Categories.key(r.party,r.detail,r.income);
+            if(!key.isEmpty())b.setNeutralButton("记住分类",(a,i)->categories.edit(key,cat));
+        }
         b.show();
     }
     void edit(Book.Row prev){edit(prev,null);}
@@ -232,14 +255,15 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         amount.setInputType(InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
         EditText date=input(p,"日期（年-月-日）",false);
         date.setText(prev==null?LocalDate.now(Book.ZONE).toString():prev.displayTime());
-        EditText category=input(p,"分类",false),note=input(p,"备注",false);
+        EditText note=input(p,"备注",false),category=input(p,"分类",false);
         if(prev!=null){amount.setText(Book.money(prev.fen));category.setText(prev.category);note.setText(prev.detail);}
         if(candidate!=null){
             if(candidate.fen>0)amount.setText(Book.money(candidate.fen));
             date.setText(candidate.stamp().substring(0,10));note.setText(candidate.memo());
             hint(p,candidate.reason+"\n请核对收支方向、日期和金额。保存后作为正式流水参与同步。");
         }
-        hint(p,"普通收支可自定分类，退款单列。备注开头的 [微信] 或 [支付宝] 会标记平台。");
+        CategoryEditor categoryEditor=new CategoryEditor(this,p,kind,note,category,prev);
+        hint(p,"退款单列。备注开头的 [微信] 或 [支付宝] 会标记平台。");
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle(candidate!=null?"核对入账":prev==null?"记一笔":"编辑流水").setView(wrap)
             .setNegativeButton("取消",null).setPositiveButton("保存",null).create();
         dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);dlg.show();
@@ -247,10 +271,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             try{
                 int index=kind.getSelectedItemPosition();
                 if(index<0||index>2){toast("请先选择收支方向");return;}
-                String cat=category.getText().toString().trim(),memo=note.getText().toString().trim();
-                if(index==2)cat="退款";
-                else if(index==1&&(cat.equals("退款")||cat.equals("退费"))){toast("退款请选择「退款」，普通收入请用其他分类");return;}
-                if(cat.isEmpty())cat="其他";
+                String cat=categoryEditor.value(index),memo=note.getText().toString().trim();
+                if(index==1&&(cat.equals("退款")||cat.equals("退费"))){toast("退款请选择「退款」，普通收入请用其他分类");return;}
                 if(cat.length()>50||memo.length()>240){toast("分类最多 50 个字符，备注最多 240 个字符");return;}
                 String when=date.getText().toString().trim();
                 Bills parsed=new Bills();
@@ -259,14 +281,22 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 parsed.local(id,when,index==0?"expense":"income",cat,memo,amount.getText().toString().trim(),Long.toString(created));
                 if(parsed.lines.size()!=1){toast("请填写有效的年月日和正数金额，最多两位小数");return;}
                 Book.Row next=parsed.lines.get(0);
+                String remember=categoryEditor.memoryKey();
                 YearMonth dest=YearMonth.from(LocalDate.parse(when));
                 String warning=candidate==null?"":reviewPanel.warning(candidate,next.fen);
                 Runnable commit=()->{
                     dlg.dismiss();
                     run(Vault.IO,"保存流水",()->{
                         if(candidate==null)Vault.edit(app,prev,next);else Vault.approve(app,candidate,next,!warning.isEmpty());
+                        String result="已保存。可在「设置 → 云端同步」立即同步。";
+                        if(!remember.isEmpty()&&!next.refund){
+                            try{
+                                CategorySettings.change(app,remember,next.category);
+                                result="已保存流水并记住分类";
+                            }catch(Exception e){result="流水已保存，分类记忆未更新。"+Vault.message(e);}
+                        }
                         runOnUiThread(()->showMonth(dest));
-                        return "已保存。可在「设置 → 云端同步」立即同步。";
+                        return result;
                     });
                 };
                 if(warning.isEmpty())commit.run();

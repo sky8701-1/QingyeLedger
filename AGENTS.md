@@ -10,7 +10,9 @@
 
 | 修改范围 | 主要入口 |
 | --- | --- |
-| 安卓界面、导航与资源 | `Main.java`、`Page.java`、`ReviewPanel.java` 和根目录 `res/` |
+| 安卓界面、底部「月度账本」「统计」「设置」导航与资源 | `Main.java`、`Page.java`、`ReviewPanel.java` 和根目录 `res/` |
+| 月度与年度统计、趋势和分类明细 | `src/io/leaf/bills/` 下的 `Stats.java` 汇总数据，`StatsPage.java`、`StatsCharts.java` 展示统计，`StatsDemo.java` 提供示例 |
+| 智能分类与本机记忆 | `src/io/leaf/bills/` 下的 `Categories.java`、`CategoryMemory.java` 处理分类和记忆格式，`settings/io/leaf/bills/` 下的 `CategorySettings.java` 管理设置和记忆，`CategoryEditor.java` 为记账和核对表单提供建议 |
 | 设置首页、自动记账、云端同步、识别规则与通知诊断 | `settings/io/leaf/bills/` 下的 `SettingsPage.java`、`CaptureSettings.java`、`SyncSettings.java`、`RuleSettings.java`、`Monitor.java`，通知偏好由 `NotificationPreferences.java` 读写 |
 | 通知采集、识别、人工核对 | `Capture.java` → `Rules.java` → `Inbox.java` 或 `Book.java` |
 | 本机加密存储和诊断 | `Vault.java`、`Diagnostics.java`、`Trace.java` |
@@ -29,7 +31,7 @@ $env:JAVA_HOME = 'G:\JAVA'
 ```
 
 - 完整测试使用合成数据、临时证书和 `127.0.0.1` 上的 HTTPS 测试服务。`.\test.ps1 -Offline` 可用于快速检查，不覆盖完整的网络测试。不要用用户的真实网盘、账单或支付通知做测试样本。
-- `tests/Check.java` 是测试入口。通知规则和诊断用 `RuleCheck.java`、`TraceCheck.java`，同步用 `DirectCheck.java`、`WebCheck.java`。修复问题时补充能复现该问题的测试。
+- `tests/Check.java` 是测试入口。统计和智能分类用 `StatsCheck.java`、`CategoryCheck.java`，通知规则和诊断用 `RuleCheck.java`、`TraceCheck.java`，同步用 `DirectCheck.java`、`WebCheck.java`。修复问题时补充能复现该问题的测试。
 - 电脑端执行 `.\reader.ps1`，生成 `build/LeafReader.jar`。安卓端使用下方命令，生成 `build/Leaf.apk`。改到两端共用的代码时，验证两端构建。
 - 桌面测试无法验证手机通知送达、Android Keystore 或系统后台调度。报告中区分模拟测试和真机结果。
 
@@ -46,6 +48,8 @@ if (!(Test-Path -LiteralPath '..\signing\ledger.p12') -or
 ## 修改时保护的数据与行为
 
 - 涉及交易金额时，内部按整数分处理，原账本 JSON 使用元。按 `Asia/Shanghai` 处理记账日期，保留原始 ID、毫秒创建时间、预算和未知字段。检查 JSON 与 CSV 重复导入时是否多记。
+- 月度和年度统计只汇总可见的正式流水，排除暂记通知、待人工核对项和已隐藏记录。支出按原额计算，收入不含退款，结余为收入加退款减支出。示例数据仅在内存中只读展示，不写入账本、导出或同步。
+- 智能分类默认开启，已有明确分类优先。原分类笼统或缺失时，先匹配同方向的本机分类记忆，再按关键词推荐。推荐仅用于已有流水的显示和统计，不改写原记录、导出和同步内容。保存记账或核对表单时使用用户确认的分类。分类记忆仅在本机加密保存，关闭推荐后保留。
 - 保持通知采集、识别和诊断分离。验证码和密码保护独立于过滤词。银行来源和诊断默认关闭。人工核对项在确认前不计入正式收支，不导出或同步。诊断日志只留本机。
 - WebDAV 支持自定义地址和坚果云预设。明文 JSON 和加密副本独立处理。保留条件写入、冲突检查与写后校验。解密失败时停止该次同步，避免回退到明文写入。
 - 使用说明、配置或文件格式变化时，同步更新相关文档。打包源码时排除签名材料、真实凭据、个人数据和构建目录。

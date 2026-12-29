@@ -1,6 +1,7 @@
 package io.leaf.bills;
 
 import java.io.*;
+import java.time.YearMonth;
 import java.util.*;
 import java.nio.file.*;
 import java.nio.charset.*;
@@ -122,6 +123,9 @@ public class Check {
         failure(()->Dav.version("1,2",true),"multiple validators refused on Nutstore");
         failure(()->Dav.version("x\nz",true),"multiline version refused");
         testPages();
+        StatsCheck.run();
+        CategoryCheck.run();
+        testCategoryMemory();
         TraceCheck.run();
         RuleCheck.run();
         if("offline".equals(args[1]))DirectCheck.run(null,null);
@@ -132,17 +136,35 @@ public class Check {
     static void testPages(){
         List<Page> tabs=new ArrayList<>();
         for(Page page:Page.values())if(page.parent==null)tabs.add(page);
-        ok(tabs.equals(Arrays.asList(Page.HOME,Page.SETTINGS)),
-            "only the ledger and settings appear in bottom navigation");
-        for(Page page:Arrays.asList(Page.CAPTURE,Page.CLOUD,Page.WORDS,Page.BANKS,Page.DIAGNOSTICS)){
+        ok(tabs.equals(Arrays.asList(Page.HOME,Page.STATS,Page.SETTINGS)),
+            "ledger, statistics and settings in bottom navigation");
+        for(Page page:Arrays.asList(Page.CAPTURE,Page.CLOUD,Page.CATEGORIES,Page.WORDS,Page.BANKS,Page.DIAGNOSTICS)){
             ok(page.tab()==Page.SETTINGS&&page.parent==Page.SETTINGS,
                 page+" highlights and returns to settings");
         }
         ok(!Page.SETTINGS.needsLedger()&&!Page.CAPTURE.needsLedger()&&!Page.WORDS.needsLedger()
             &&!Page.BANKS.needsLedger()&&!Page.DIAGNOSTICS.needsLedger(),
             "notification settings stay available after ledger read errors");
-        ok(Page.HOME.needsLedger()&&Page.CLOUD.needsLedger(),
-            "ledger and WebDAV require a successful load");
+        ok(Page.HOME.needsLedger()&&Page.STATS.needsLedger()&&Page.CLOUD.needsLedger()&&Page.CATEGORIES.needsLedger(),
+            "ledger, statistics, categories and WebDAV require a successful load");
+    }
+
+    static void testCategoryMemory()throws Exception{
+        Map<String,String> rules=CategoryMemory.decode(null);
+        String key=Categories.key("","[微信] 云间咖啡",false);
+        rules.put(key,"同事聚餐");
+        byte[] raw=CategoryMemory.encode(rules);
+        Map<String,String> restored=CategoryMemory.decode(raw);
+        Categories classifier=new Categories(restored);
+        ok(classifier.suggest("云间咖啡","",false).equals("同事聚餐"),"learned categories survive reloading");
+        ok(!classifier.suggest("云间咖啡","",true).equals("同事聚餐"),"learned direction isolated");
+        failure(()->CategoryMemory.decode(Arrays.copyOf(raw,raw.length-1)),"truncated category data rejected");
+        failure(()->CategoryMemory.decode(Arrays.copyOf(raw,raw.length+1)),"extra category data rejected");
+        failure(()->CategoryMemory.encode(Collections.singletonMap(key,"退款")),"remembering a refund as a category rejected");
+        List<Book.Row> demo=StatsDemo.rows(YearMonth.of(2024,2));
+        Stats example=Stats.calculate(demo,YearMonth.of(2024,2),false,new Categories(Collections.emptyMap())::resolve);
+        ok(example.expenseGroups.size()>=5&&example.income>0&&example.refund>0&&example.previousExpense>0,
+            "isolated example includes categories, income, refund and comparison");
     }
 
     static void testHistory(Path dir,Bills ali)throws Exception{

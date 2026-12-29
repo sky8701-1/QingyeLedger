@@ -4,7 +4,7 @@ Set-Location -LiteralPath $PSScriptRoot
 $bin="$env:JAVA_HOME\bin"
 $dir=Join-Path $PSScriptRoot ("build\test-"+[guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $dir | Out-Null
-& "$bin\javac.exe" -encoding UTF-8 -cp "lib\zip4j.jar;lib\gson.jar" -d $dir src/io/leaf/bills/Book.java src/io/leaf/bills/Bills.java src/io/leaf/bills/Dav.java src/io/leaf/bills/Direct.java src/io/leaf/bills/Trace.java src/io/leaf/bills/Rules.java src/io/leaf/bills/Inbox.java src/io/leaf/bills/Page.java desktop/Reader.java tests/DirectCheck.java tests/WebCheck.java tests/TraceCheck.java tests/RuleCheck.java tests/Check.java
+& "$bin\javac.exe" -encoding UTF-8 -cp "lib\zip4j.jar;lib\gson.jar" -d $dir src/io/leaf/bills/Book.java src/io/leaf/bills/Bills.java src/io/leaf/bills/Dav.java src/io/leaf/bills/Direct.java src/io/leaf/bills/Trace.java src/io/leaf/bills/Rules.java src/io/leaf/bills/Inbox.java src/io/leaf/bills/Page.java src/io/leaf/bills/Categories.java src/io/leaf/bills/CategoryMemory.java src/io/leaf/bills/Stats.java src/io/leaf/bills/StatsDemo.java desktop/Reader.java tests/DirectCheck.java tests/WebCheck.java tests/TraceCheck.java tests/RuleCheck.java tests/StatsCheck.java tests/CategoryCheck.java tests/Check.java
 if ($LASTEXITCODE -ne 0) {throw 'Compilation failed'}
 if ($Offline) {
     & "$bin\java.exe" -cp "$dir;lib\zip4j.jar;lib\gson.jar" io.leaf.bills.Check $dir offline

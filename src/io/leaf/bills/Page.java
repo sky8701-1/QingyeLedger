@@ -3,9 +3,11 @@ package io.leaf.bills;
 /** Top-level pages appear in the bottom bar. Subpages return to their parent. */
 enum Page {
     HOME("月度账本"),
+    STATS("统计"),
     SETTINGS("设置"),
     CAPTURE("自动记账", SETTINGS),
     CLOUD("云端同步", SETTINGS),
+    CATEGORIES("智能分类", SETTINGS),
     WORDS("通知过滤词", SETTINGS),
     BANKS("银行通知", SETTINGS),
     DIAGNOSTICS("通知诊断", SETTINGS);
@@ -19,5 +21,5 @@ enum Page {
     Page tab(){return parent==null?this:parent;}
 
     // Local notification settings stay available even if the ledger or WebDAV config failed to load.
-    boolean needsLedger(){return this==HOME||this==CLOUD;}
+    boolean needsLedger(){return this==HOME||this==STATS||this==CLOUD||this==CATEGORIES;}
 }

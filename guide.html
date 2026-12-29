@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.7 支付识别、银行通知与 WebDAV 同步</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.7 记账、统计、智能分类与同步</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f6f1;color:#1a3c32;font:16px/1.78 "Microsoft YaHei","PingFang SC",sans-serif;margin:0}
 main{max-width:830px;margin:auto;padding:27px 16px 50px}header,section{padding:clamp(18px,5vw,38px);border-radius:23px;margin-bottom:18px;background:white}header{background:#125748;color:#fff}header p{color:#dceee4;font-size:17px}
@@ -10,8 +10,19 @@ code{font-family:Consolas,monospace;overflow-wrap:anywhere;font-size:.92em}small
 a{color:#125748}summary{cursor:pointer;font-weight:650}details{padding:12px 0;border-bottom:1px solid #e2e8e1}details p{margin-top:10px}footer{padding:0 12px;font-size:13px;color:#526961}
 @media print{body{background:white;font-size:11pt}main{padding:0}section,header{padding:10pt;margin:0}header,header p,.tag{background:white;color:#125748}details>*{display:block!important}h2,h3{break-after:avoid}}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border-bottom:1px solid #dfebe3;padding:10px 8px;text-align:left;vertical-align:top}th{background:#eff6ec}td:first-child{min-width:5em}@media(max-width:480px){table{font-size:13px}th,td{padding:8px 4px}} </style></head><body><main>
-<header><div class="tag">青叶账本　/　ANDROID 1.7</div><h1>核对支付与银行通知</h1><p>宽松识别默认开启。先选择常用银行，再用本机模拟测试检查识别结果。通知诊断默认关闭。</p></header>
-<section><h2>先设置识别方式</h2>
+<header><div class="tag">青叶账本　/　ANDROID 1.7</div><h1>记账与查看收支</h1><p>在底部「月度账本」记一笔、导入账单或核对通知。点「统计」查看收支变化，点「设置」管理自动记账、云端同步和智能分类。</p></header>
+<section><h2>查看月度和年度统计</h2>
+<ol><li>点底部「统计」，选「月度」或「年度」，点日期切换月份或年份。所选期间没有正式流水时，可点「查看示例」试用图表。示例仅在内存中供只读查看，不写入账本，也不导出或同步。点「退出示例」即可返回。</li>
+<li>在趋势图上方切换「支出」「收入」「退款」。月度总额与上月对比，年度总额与上年对比。点按或左右滑动柱状图，可查看某一天或某个月的金额。</li>
+<li>在「分类占比」点分类查看对应流水。环形图从第七类起合并为灰色，点「更多分类」可展开列表。支出和收入各列出金额最大的五笔。切换到「退款」可点「查看退款明细」。</li></ol>
+<aside><em>结余怎么算</em>　收入加退款再减支出。例如本月收入 3,000 元、支出 800 元、收到退款 50 元，结余为 2,250 元。支出仍显示 800 元，退款不并入收入。按北京时间统计可见的正式流水，暂记通知、待人工核对项和已隐藏记录不计入。</aside></section>
+<section><h2>让账本记住常用分类</h2>
+<ol><li>「设置 → 智能分类 → 自动推荐分类」默认开启。在「月度账本 → 记一笔」选择支出，备注填「青叶咖啡」，分类会推荐「餐饮」。核对入账时也会根据收支方向和备注推荐。</li>
+<li>如果这笔是招待客户，可把分类改成「会客」。出现「记住此分类」时，默认已勾选。保存后，同名商户或相同备注的支出会优先推荐「会客」。收入和支出分别记忆，退款始终单列。若只改当前一笔，保存前取消勾选。</li>
+<li>到「设置 → 智能分类」点「添加分类记忆」，也可点已有记忆旁的「管理」修改或删除。记忆仅在本机加密保存。关闭自动推荐后，账本和统计显示原分类，已有记忆仍保留。</li></ol>
+<aside><em>哪些分类会变</em>　手工保存的分类会随流水导出和同步。已有明确分类优先。原分类为空或只有「其他」「商户消费」等标记时，账本会先查本机记忆，再按关键词推荐。推荐只影响本机显示和统计。编辑已有流水时，可点「点此采用」后保存建议分类。只改金额或日期会保留原分类。</aside></section>
+<section><h2>设置支付与银行通知识别</h2>
+<p>宽松识别默认开启。先选择常用银行，再用本机模拟测试检查识别结果。通知诊断默认关闭。</p>
 <ol><li>进入「设置 → 自动记账」，授予系统通知使用权。若显示「识别已暂停」，点「继续识别」。也可从「月度账本」点「去设置」直达此页。规则调整只影响之后收到的通知，无法补回旧版漏记的内容。</li>
 <li>进入「设置 → 宽松识别」。开启后，转账、收支方向不明、缺金额、仅有余额、分组摘要等疑似支付通知进入人工核对。关闭后回到严格模式，会跳过不确定的消息。</li>
 <li>进入「设置 → 管理过滤词」。可新增、删除、逐个停用或整体暂停，恢复默认词表会移除自定义词。按标题和正文做文字匹配，英文忽略大小写。宽松模式下，命中过滤词的疑似交易留待核对。付款已明确成功时，红包、链接、可申请退款等附加文字不会单独导致漏记。</li></ol>
@@ -35,7 +46,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <tr><td>转账成功，交易 20 元，另有交易 3 元</td><td>金额待填，需核实交易和方向</td></tr>
 </tbody></table>
 <p>银行动账均需确认。本人名下账户互转、还信用卡等请先核对是否已记过。通知时间可能与实际交易时间不同。不同版本和设备显示内容可能有差异，请以银行账单为准。</p></section>
-<section><h2>先试一次，无需消费</h2><ol>
+<section><h2>模拟支付通知，无需消费</h2><ol>
 <li>进入底部「设置」，开启「通知诊断」，阅读本机记录范围并确认。</li>
 <li>进入「通知诊断中心」，点「模拟支付通知」。选「微信付款」并点「测试解析」，检查是否识别出 12.50 元和星河超市。模拟时无需系统通知使用权。</li>
 <li>再选「多个金额」，检查是否提示无法确定实付金额。试试「转账通知」或六家银行的示例。宽松模式下会提示「将送待核对」。模拟不会开启真实的银行监听。也能改写示例中的标题和正文，请用虚构数据。</li>
@@ -51,7 +62,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <tr><td>已跳过</td><td>可能是分组摘要、系统未提供可读字段或自动记账已暂停。</td></tr>
 <tr><td>重复已略过</td><td>已有相同通知记录，不重复入账。</td></tr>
 <tr><td>保存失败</td><td>已解析，账本保存失败。检查手机存储和原有账本，勿直接清除应用数据。</td></tr></tbody></table>
-<p>字段检查只判断能否提取金额、商户和通知发布时间。通知发布时间由安卓提供，与实际交易时间可能不同。统计包含实际收到的普通消息及通知更新，不能据此判断全部消费是否已记录。建议结合官方账单逐笔核对。原有同步规则仍适用。</p></section>
+<p>字段检查只判断能否提取金额、商户和通知发布时间。通知发布时间由安卓提供，与实际交易时间可能不同。诊断中心的事件统计包含实际收到的普通消息及通知更新，不能据此判断全部消费是否已记录。建议结合官方账单逐笔核对。原有同步规则仍适用。</p></section>
 <section><h2>先选对文件模式</h2>
 <table><thead><tr><th>选项</th><th>实际同步文件</th><th>适用情况</th></tr></thead><tbody>
 <tr><td>不加密</td><td><code>账本/流水.json</code></td><td>原记账程序和手机继续读写同一份 JSON。文件内容为明文。</td></tr>
