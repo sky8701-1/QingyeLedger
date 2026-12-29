@@ -11,7 +11,7 @@
 | 修改范围 | 主要入口 |
 | --- | --- |
 | 安卓界面、导航与资源 | `Main.java`、`Page.java`、`ReviewPanel.java` 和根目录 `res/` |
-| 设置首页、识别规则、通知诊断与同步设置 | `settings/io/leaf/bills/` 下的 `SettingsPage.java`、`RuleSettings.java`、`Monitor.java`、`SyncSettings.java`，通知偏好由 `NotificationPreferences.java` 读写 |
+| 设置首页、自动记账、云端同步、识别规则与通知诊断 | `settings/io/leaf/bills/` 下的 `SettingsPage.java`、`CaptureSettings.java`、`SyncSettings.java`、`RuleSettings.java`、`Monitor.java`，通知偏好由 `NotificationPreferences.java` 读写 |
 | 通知采集、识别、人工核对 | `Capture.java` → `Rules.java` → `Inbox.java` 或 `Book.java` |
 | 本机加密存储和诊断 | `Vault.java`、`Diagnostics.java`、`Trace.java` |
 | 流水模型、账单导入与去重 | `Book.java`、`Bills.java` |

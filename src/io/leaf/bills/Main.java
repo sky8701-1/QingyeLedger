@@ -129,12 +129,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             title("暂时无法读取",error);
             action(content,"重试",()->refresh(false));
             if(page.parent!=null)action(content,"返回设置",()->go(page.parent));
-        }else switch(page.tab()){
-            case HOME: home();break;
-            case CAPTURE: capture();break;
-            case CLOUD: cloud();break;
-            case SETTINGS: settings.show();break;
-        }
+        }else if(page==Page.HOME)home();
+        else settings.show();
         scroll.post(()->scroll.scrollTo(0,y));
     }
     void step(int n){month=month.plusMonths(n);limit=35;render(false);}
@@ -174,8 +170,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         txt(a,"收入（不含退款）",12,0xffd0ebda,false);gap(a,4);txt(a,"¥ "+Book.money(income),17,white,true);
         txt(b,"退款",12,0xffd0ebda,false);gap(b,4);txt(b,"¥ "+Book.money(refund),17,0xffe0f5ae,true);
         gap(card,12);txt(card,"待核对 "+wait+" 笔  ·  暂记支出 ¥ "+Book.money(pending),12,0xffc1ddcf,false);
-        if(!settings.allowed()||!settings.captureEnabled()){
-            fill(content,button("支付通知记账未开启   ›   去设置",mint,green,()->go(Page.SETTINGS)));gap(content,13);
+        if(!settings.capture.allowed()||!settings.capture.enabled()){
+            fill(content,button("支付通知记账未开启   ›   去设置",mint,green,()->go(Page.CAPTURE)));gap(content,13);
         }
         LinearLayout tabs=box(true);fill(content,tabs);
         for(int i=0;i<filters.length;i++){if(i>0)gap(tabs,2);int f=i;
@@ -187,7 +183,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             LinearLayout p=panel(white);
             txt(p,visible.isEmpty()?"从第一笔消费开始":"本月没有符合条件的流水",18,ink,true);
             hint(p,visible.isEmpty()?"开启通知访问，记录新消费。已有历史账单可点上方「导入账单」。":"点击月份切换到其他月份，或选择「全部」查看。");
-            if(visible.isEmpty())action(p,"设置自动记账",()->go(Page.SETTINGS));
+            if(visible.isEmpty())action(p,"设置自动记账",()->go(Page.CAPTURE));
         }else{
             String day="";LinearLayout list=null;
             int i=0;
@@ -270,7 +266,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                     run(Vault.IO,"保存流水",()->{
                         if(candidate==null)Vault.edit(app,prev,next);else Vault.approve(app,candidate,next,!warning.isEmpty());
                         runOnUiThread(()->showMonth(dest));
-                        return "已保存。可在「云端同步」立即同步。";
+                        return "已保存。可在「设置 → 云端同步」立即同步。";
                     });
                 };
                 if(warning.isEmpty())commit.run();
@@ -290,58 +286,6 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         new AlertDialog.Builder(this).setTitle("选择要恢复的记录").setItems(s,(a,i)->hide(list.get(i),true)).show();
     }
 
-    void capture(){
-        title("自动记账","接收支付和动账通知，月末以官方账单核对。");
-        LinearLayout p=panel(white);
-        txt(p,settings.captureStatus(),18,green,true);
-        hint(p,"微信、支付宝和已选银行 App 推送。系统未送达的通知可能漏记。通知诊断默认关闭。");
-        long last=prefs.getLong("last",0);
-        if(last>0)hint(p,"最近识别  "+Book.stamp(last));
-        if(prefs.contains("error"))hint(p,prefs.getString("error",""));
-        settings.captureControls(p);
-        gap(p,8);fill(p,button("识别规则、银行通知与诊断设置",mint,green,()->go(Page.SETTINGS)));
-        if(Diagnostics.enabled(app)){
-            gap(p,8);fill(p,button("打开通知诊断中心",mint,green,()->go(Page.DIAGNOSTICS)));
-        }
-        gap(p,8);fill(p,button("恢复已隐藏的通知或流水",bg,sub,this::undo));
-        if(!reviewPanel.box.list(book,true).isEmpty()){
-            gap(p,8);fill(p,button("恢复已忽略的人工核对通知",bg,sub,reviewPanel::restore));
-        }
-        p=panel(white);
-        txt(p,"导入历史账本或月度账单",18,ink,true);
-        hint(p,"原账本可直接选择 JSON 或 CSV，推荐保留毫秒时间的 JSON。相同 ID 只记一次，收支按记账日期统计。");
-        hint(p,"支付宝   我的 → 账单 → 右上角菜单 → 开具交易流水证明");
-        hint(p,"微信   我 → 服务 → 钱包 → 账单 → 右上角菜单 → 下载账单或开具交易流水证明");
-        hint(p,"选择「用于个人对账」和全部交易，保存邮箱中的 ZIP。一次选择一个平台的文件。解压码可在支付宝服务消息或微信支付中查看。");
-        action(p,"选择 JSON、CSV、XLSX 或 ZIP",this::pick);
-        String report=prefs.getString("import","");
-        if(!report.isEmpty())hint(p,report);
-        p=panel(white);txt(p,"如何核对",17,ink,true);
-        hint(p,"微信、支付宝官方账单导入支出和退款。相同平台、方向、金额且相差不超过 3 分钟时，每条正式流水最多匹配一条通知。未匹配的通知保留待核对，可点开忽略。");
-        hint(p,"历史账本保留收入，退款单列。原账本没有支付订单号，不能和官方账单按 ID 去重。请避开已导入的相同交易。");
-    }
-
-    void cloud(){
-        title("WebDAV 同步","使用坚果云或自己的 HTTPS 服务器");
-        LinearLayout p=settings.sync.connectionPanel();
-        if(cfg!=null){
-            hint(p,prefs.getString("sync",cfg.direct()?"首次请手动预览。确认前不会修改文件。":"尚未同步"));
-            if(cfg.direct())action(p,"预览并同步",()->jsonNow(null));
-            else action(p,"同步旧版加密账本",()->syncNow(""));
-            gap(p,8);fill(p,button("同步设置",mint,green,()->go(Page.SYNC_SETTINGS)));
-        }
-        if(cfg!=null&&cfg.direct()&&Vault.file(app,"jsonbefore").getBaseFile().exists()){
-            p=panel(white);txt(p,"同步前备份",17,ink,true);
-            hint(p,"本机加密保存最近一次变动前的 JSON 和手机流水。导出后均为明文，请保存在私有位置。");
-            gap(p,10);fill(p,button("另存同步前明文 · JSON",mint,green,()->backup(12)));
-            gap(p,7);fill(p,button("另存手机原流水 · CSV",mint,green,()->backup(13)));
-        }
-        p=panel(white);txt(p,"同步范围",17,ink,true);
-        if(cfg!=null&&cfg.encrypted())hint(p,"只更新 .json.enc。原 JSON 与它独立，原系统无法直接读取密文。请妥善保管独立口令。");
-        else if(cfg==null||cfg.direct())hint(p,"不加密时直接同步明文 JSON，使用私有目录。两种模式都通过 HTTPS 传输，保留预算与扩展字段。");
-        hint(p,"正式流水双向同步。删除不自动传播，未核对通知留在手机。遇到冲突或疑似重复时，自动任务会暂停写入，请手动预览。");
-        if(cfg!=null&&cfg.direct())hint(p,"更新已有文件需要服务器提供有效版本号并支持条件写入。遇到冲突副本，请先暂停同步并核对各版本。");
-    }
     void jsonNow(Direct.Decision decision){
         final Dav.Settings selected=cfg;
         if(selected==null||!selected.direct()){toast("请先连接 WebDAV JSON");return;}

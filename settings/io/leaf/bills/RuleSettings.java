@@ -35,7 +35,7 @@ final class RuleSettings {
         a.txt(p,"选择手机银行 App",18,a.ink,true);
         a.hint(p,"默认关闭。仅处理下方已开启的银行 App 通知，无需读取短信。请在银行 App 中开启动账提醒，并允许系统通知。");
         a.hint(p,"银行与微信、支付宝可能同时提醒。银行通知先进入「月度账本 → 待核对」。同额且时间相近的已有流水会在确认前提示。");
-        if(!a.settings.allowed())a.action(p,"打开通知使用权",a.settings::permission);
+        if(!a.settings.capture.allowed())a.action(p,"打开通知使用权",a.settings.capture::permission);
         p=a.panel(a.white);
         for(Map.Entry<String,String> entry:Rules.BANKS.entrySet()){
             String pkg=entry.getKey();String name=entry.getValue();

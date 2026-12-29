@@ -1,20 +1,21 @@
 package io.leaf.bills;
 
-import android.app.NotificationManager;
-import android.content.ComponentName;
-import android.content.Intent;
-import android.provider.Settings;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.RippleDrawable;
+import android.view.View;
 import android.widget.LinearLayout;
 
-/** Settings tab and the controls shared with the capture and sync shortcuts. */
+/** Settings overview and shared navigation for its detail pages. */
 final class SettingsPage {
     private final Main a;
     private final RuleSettings rules;
+    private final SyncSettings sync;
+    final CaptureSettings capture;
     final Monitor monitor;
-    final SyncSettings sync;
 
     SettingsPage(Main owner){
         a=owner;
+        capture=new CaptureSettings(a);
         rules=new RuleSettings(a);
         monitor=new Monitor(a);
         sync=new SyncSettings(a);
@@ -28,13 +29,14 @@ final class SettingsPage {
         LinearLayout head=a.box(true);
         a.fill(a.content,head);
         a.weight(head,a.label(a.page.title,24,a.ink,true));
-        head.addView(a.button("返回设置",a.mint,a.green,()->a.go(Page.SETTINGS)));
+        head.addView(a.button("返回设置",a.mint,a.green,()->a.go(a.page.parent)));
         a.gap(a.content,14);
         switch(a.page){
+            case CAPTURE: capture.show();break;
+            case CLOUD: sync.show();break;
             case WORDS: rules.words();break;
             case BANKS: rules.banks();break;
             case DIAGNOSTICS: monitor.center();break;
-            case SYNC_SETTINGS: sync.show();break;
         }
     }
 
@@ -42,52 +44,33 @@ final class SettingsPage {
         a.txt(a.content,Page.SETTINGS.title,27,a.ink,true);
         a.gap(a.content,16);
         LinearLayout p=a.panel(a.white);
-        a.txt(p,"自动记账",19,a.ink,true);
-        a.hint(p,captureStatus());
-        captureControls(p);
+        a.pad(p,7,4,7,4);
+        entry(p,Page.CAPTURE,capture.status());
+        View line=new View(a);
+        line.setBackgroundColor(a.muted);
+        p.addView(line,new LinearLayout.LayoutParams(-1,a.d(1)));
+        entry(p,Page.CLOUD,sync.status());
 
         rules.section();
         monitor.section();
-        sync.section();
 
         a.txt(a.content,"关于青叶账本   1.7",16,a.ink,true);
         a.hint(a.content,"使用 Zip4j 2.12.0 和 Gson 2.14.0，遵循 Apache 2.0 许可。");
     }
 
-    boolean allowed(){
-        return a.getSystemService(NotificationManager.class)
-            .isNotificationListenerAccessGranted(new ComponentName(a,Capture.class));
-    }
-
-    void permission(){
-        try{
-            a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
-        }catch(Exception e){
-            a.dialog("通知使用权","请在系统设置里搜索「通知使用权」或「通知访问权限」，选择青叶账本。");
-        }
-    }
-
-    boolean captureEnabled(){return NotificationPreferences.captureEnabled(a.prefs);}
-
-    String listener(){
-        return !allowed()?"未授权通知访问":Capture.connected?"监听已连接":"已授权，等待系统连接";
-    }
-
-    String captureStatus(){
-        if(!allowed())return "未授权通知访问";
-        if(!captureEnabled())return "识别已暂停";
-        return Capture.connected?"正在接收支付通知":"已授权，等待系统连接";
-    }
-
-    void captureControls(LinearLayout p){
-        boolean granted=allowed(),enabled=captureEnabled();
-        a.action(p,granted?"管理系统通知权限":"打开系统通知权限",this::permission);
-        if(granted){
-            a.gap(p,7);
-            a.fill(p,a.button(enabled?"暂停识别":"继续识别",a.mint,a.green,()->{
-                NotificationPreferences.setCaptureEnabled(a.prefs,!enabled);
-                a.render(true);
-            }));
-        }
+    private void entry(LinearLayout panel,Page page,String summary){
+        LinearLayout row=a.box(true),details=a.box(false);
+        a.pad(row,10,12,10,12);
+        a.weight(row,details);
+        a.txt(details,page.title,18,a.ink,true);
+        a.gap(details,4);
+        a.txt(details,summary,13,a.sub,false);
+        a.gap(row,10);
+        row.addView(a.label("›",24,a.green,true));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(0x19000000),a.shape(a.white,14),null));
+        row.setContentDescription(page.title+"，"+summary);
+        row.setFocusable(true);
+        row.setOnClickListener(v->a.go(page));
+        a.fill(panel,row);
     }
 }

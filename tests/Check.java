@@ -132,16 +132,17 @@ public class Check {
     static void testPages(){
         List<Page> tabs=new ArrayList<>();
         for(Page page:Page.values())if(page.parent==null)tabs.add(page);
-        ok(tabs.equals(Arrays.asList(Page.HOME,Page.CAPTURE,Page.CLOUD,Page.SETTINGS)),
-            "settings subpages keep the four bottom tabs in order");
-        for(Page page:Arrays.asList(Page.WORDS,Page.BANKS,Page.DIAGNOSTICS,Page.SYNC_SETTINGS)){
+        ok(tabs.equals(Arrays.asList(Page.HOME,Page.SETTINGS)),
+            "only the ledger and settings appear in bottom navigation");
+        for(Page page:Arrays.asList(Page.CAPTURE,Page.CLOUD,Page.WORDS,Page.BANKS,Page.DIAGNOSTICS)){
             ok(page.tab()==Page.SETTINGS&&page.parent==Page.SETTINGS,
                 page+" highlights and returns to settings");
         }
-        ok(!Page.SETTINGS.needsLedger()&&!Page.WORDS.needsLedger()&&!Page.BANKS.needsLedger()&&!Page.DIAGNOSTICS.needsLedger(),
+        ok(!Page.SETTINGS.needsLedger()&&!Page.CAPTURE.needsLedger()&&!Page.WORDS.needsLedger()
+            &&!Page.BANKS.needsLedger()&&!Page.DIAGNOSTICS.needsLedger(),
             "notification settings stay available after ledger read errors");
-        ok(Page.CLOUD.needsLedger()&&Page.SYNC_SETTINGS.needsLedger(),
-            "both WebDAV entry points require a successful load");
+        ok(Page.HOME.needsLedger()&&Page.CLOUD.needsLedger(),
+            "ledger and WebDAV require a successful load");
     }
 
     static void testHistory(Path dir,Bills ali)throws Exception{

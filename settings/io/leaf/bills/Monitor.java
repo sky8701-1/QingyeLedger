@@ -91,13 +91,13 @@ final class Monitor {
             a.hint(a.content,"通知诊断已关闭。开启后才能查看日志和模拟测试。");return;
         }
         LinearLayout p=a.panel(a.green);
-        a.txt(p,a.settings.listener(),19,a.white,true);
+        a.txt(p,a.settings.capture.listener(),19,a.white,true);
         a.gap(p,8);
         a.txt(p,"最近连接   "+Trace.time(journal.connected)+"\n最近断开   "+Trace.time(journal.disconnected),13,0xffd0ebda,false);
-        boolean active=a.settings.captureEnabled();
+        boolean active=a.settings.capture.enabled();
         a.gap(p,7);a.txt(p,active?"自动记账已开启":"自动记账已暂停 · 仅诊断",13,0xffe0f5ae,true);
-        if(!a.settings.allowed()||!Capture.connected){
-            a.gap(p,10);a.fill(p,a.button("检查系统通知权限",a.mint,a.green,a.settings::permission));
+        if(!a.settings.capture.allowed()||!Capture.connected){
+            a.gap(p,10);a.fill(p,a.button("检查系统通知权限",a.mint,a.green,a.settings.capture::permission));
         }
         a.gap(p,12);a.fill(p,a.button("模拟支付通知",a.white,a.green,this::simulate));
         if(unreadable||a.prefs.getBoolean(Diagnostics.ERROR,false)){

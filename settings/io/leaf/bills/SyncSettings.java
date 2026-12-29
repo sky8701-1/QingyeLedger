@@ -10,21 +10,11 @@ final class SyncSettings {
 
     SyncSettings(Main owner){a=owner;}
 
-    void section(){
-        LinearLayout p=a.panel(a.white);
-        a.txt(p,"云端同步",19,a.ink,true);
-        if(!a.error.isEmpty()){
-            a.hint(p,"暂时无法读取账本或连接设置。");
-            a.action(p,"重新读取",()->a.refresh(true));
-            return;
-        }
-        if(a.cfg==null){
-            a.hint(p,"可连接坚果云、自定义 WebDAV 或旧版加密账本。");
-        }else{
-            String interval=a.prefs.getBoolean("frequent",false)?"约每 15 分钟":"约每 6 小时";
-            a.hint(p,mode()+"  ·  "+(a.cfg.auto?interval:"手动同步"));
-        }
-        a.action(p,Page.SYNC_SETTINGS.title,()->a.go(Page.SYNC_SETTINGS));
+    String status(){
+        if(!a.error.isEmpty())return "暂时无法读取连接设置";
+        if(a.cfg==null)return "未连接  ·  坚果云或自定义 WebDAV";
+        String interval=a.prefs.getBoolean("frequent",false)?"约每 15 分钟":"约每 6 小时";
+        return mode()+"  ·  "+(a.cfg.auto?interval:"手动同步");
     }
 
     private String mode(){
@@ -32,7 +22,7 @@ final class SyncSettings {
         return a.cfg.encrypted()?"加密 JSON 双向同步":"原 JSON 双向同步";
     }
 
-    LinearLayout connectionPanel(){
+    void show(){
         Dav.Settings cfg=a.cfg;
         LinearLayout p=a.panel(a.white);
         if(cfg==null){
@@ -41,29 +31,53 @@ final class SyncSettings {
             a.action(p,"配置 WebDAV",this::jsonSetup);
             a.gap(p,8);
             a.fill(p,a.button("打开旧版 .bin 账本",a.bg,a.sub,this::openLegacy));
-            return p;
+        }else{
+            connection(p,cfg);
+            schedule(cfg);
+            if(cfg.direct()&&Vault.file(a.app,"jsonbefore").getBaseFile().exists())backups();
         }
-        a.txt(p,mode(),19,a.ink,true);
-        a.hint(p,(cfg.nutstore()?"坚果云":"自定义 WebDAV")+"  ·  "+cfg.base+"\n"+cfg.filename());
-        return p;
+        scope(cfg);
     }
 
-    void show(){
-        LinearLayout p=connectionPanel();
-        Dav.Settings cfg=a.cfg;
-        if(cfg==null)return;
+    private void connection(LinearLayout p,Dav.Settings cfg){
+        a.txt(p,mode(),19,a.ink,true);
+        a.hint(p,(cfg.nutstore()?"坚果云":"自定义 WebDAV")+"  ·  "+cfg.base+"\n"+cfg.filename());
+        a.hint(p,a.prefs.getString("sync",cfg.direct()?"首次请手动预览。确认前不会修改文件。":"尚未同步"));
         if(cfg.direct()){
-            a.action(p,"修改连接设置",this::jsonSetup);
+            a.action(p,"预览并同步",()->a.jsonNow(null));
+            a.gap(p,8);
+            a.fill(p,a.button("修改连接设置",a.mint,a.green,this::jsonSetup));
         }else{
-            a.action(p,"旧版设置",()->setup(cfg.nutstore()));
+            a.action(p,"同步旧版加密账本",()->a.syncNow(""));
+            a.gap(p,8);
+            a.fill(p,a.button("旧版设置",a.mint,a.green,()->setup(cfg.nutstore())));
             a.gap(p,8);
             a.fill(p,a.button("切换到 WebDAV JSON",a.mint,a.green,this::jsonSetup));
-            a.hint(p,"旧版文件和本机流水都会保留。若旧文件有更新，请先到「云端同步」同步一次。");
+            a.hint(p,"旧版文件和本机流水都会保留。若旧文件有更新，请先同步一次。");
         }
         a.gap(p,8);
         a.fill(p,a.button("断开连接",a.bg,a.amber,this::disconnect));
+    }
 
-        p=a.panel(a.white);
+    private void backups(){
+        LinearLayout p=a.panel(a.white);
+        a.txt(p,"同步前备份",17,a.ink,true);
+        a.hint(p,"本机加密保存最近一次变动前的 JSON 和手机流水。导出后均为明文，请保存在私有位置。");
+        a.gap(p,10);a.fill(p,a.button("另存同步前明文 · JSON",a.mint,a.green,()->a.backup(12)));
+        a.gap(p,7);a.fill(p,a.button("另存手机原流水 · CSV",a.mint,a.green,()->a.backup(13)));
+    }
+
+    private void scope(Dav.Settings cfg){
+        LinearLayout p=a.panel(a.white);
+        a.txt(p,"同步范围",17,a.ink,true);
+        if(cfg!=null&&cfg.encrypted())a.hint(p,"只更新 .json.enc。原 JSON 与它独立，原系统无法直接读取密文。请妥善保管独立口令。");
+        else if(cfg==null||cfg.direct())a.hint(p,"不加密时直接同步明文 JSON，使用私有目录。两种模式都通过 HTTPS 传输，保留预算与扩展字段。");
+        a.hint(p,"正式流水双向同步。删除不自动传播，未核对通知留在手机。遇到冲突或疑似重复时，自动任务会暂停写入，请手动预览。");
+        if(cfg!=null&&cfg.direct())a.hint(p,"更新已有文件需要服务器提供有效版本号并支持条件写入。遇到冲突副本，请先暂停同步并核对各版本。");
+    }
+
+    private void schedule(Dav.Settings cfg){
+        LinearLayout p=a.panel(a.white);
         a.txt(p,"定时同步",17,a.ink,true);
         if(!cfg.auto){
             a.hint(p,cfg.direct()?"当前为手动同步，可在「修改连接设置」中开启定时同步。":"当前为手动同步，可在「旧版设置」中开启自动同步。");
@@ -174,7 +188,7 @@ final class SyncSettings {
                     dlg.dismiss();
                     a.run(Vault.NET,"保存 WebDAV 连接",()->{
                         Vault.config(a.app,next);
-                        return "已保存，请到「云端同步」点「预览并同步」。";
+                        return "已保存，请点「预览并同步」。";
                     });
                 };
                 if(!changed){save.run();return;}
@@ -225,7 +239,7 @@ final class SyncSettings {
                 dlg.dismiss();
                 a.run(Vault.NET,"正在保存",()->{
                     Vault.config(a.app,s);
-                    return "配置已加密保存，请到「云端同步」点「同步旧版加密账本」验证。";
+                    return "配置已加密保存，请点「同步旧版加密账本」验证。";
                 });
             }catch(Exception ex){a.toast(Vault.message(ex));}
         });

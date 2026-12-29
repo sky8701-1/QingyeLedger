@@ -57,7 +57,7 @@ final class ReviewPanel {
     void hide(Inbox.Item item,boolean hidden){
         a.run(Vault.IO,"更新待核对通知",()->{
             Vault.dismiss(a.app,item.id,hidden);
-            return hidden?"已忽略，可在自动记账页恢复":"已恢复到待核对";
+            return hidden?"已忽略，可在「设置 → 自动记账」恢复":"已恢复到待核对";
         });
     }
     void restore(){
