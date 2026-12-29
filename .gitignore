@@ -1,0 +1,50 @@
+# Build outputs and local tools
+/build/
+/out/
+.gradle/
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.class
+*.zip
+*.jar
+!/lib/*.jar
+
+# Signing keys and local configuration
+signing/
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pem
+*.key
+local-signing.txt
+local.properties
+key.properties
+keystore.properties
+.env
+.env.*
+
+# Personal ledgers, exports and diagnostics
+*.csv
+*.xls
+*.xlsx
+*.json.enc
+*.bin
+*.log
+*.db
+*.sqlite*
+账单*.json
+账本*.json
+流水*.json
+/exports/
+/backups/
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+.DS_Store
