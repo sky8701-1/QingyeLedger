@@ -36,6 +36,7 @@ keystore.properties
 *.log
 *.db
 *.sqlite*
+*.jsonl
 账单*.json
 账本*.json
 流水*.json

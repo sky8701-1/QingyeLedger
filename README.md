@@ -2,6 +2,25 @@
 
 适用于 Android 9 及以上，包名 io.leaf.bills。保留手工记账、编辑收支、导入历史 JSON 或 CSV、导入微信和支付宝官方账单及通用 WebDAV 双向同步。桌面工具只读并可导出 CSV。
 
+## 青叶通知采样 1.0
+
+另有独立的 Android 9+ 开发工具 `io.leaf.sampler`，可与青叶账本并装。安装后先授权通知访问，再点「开始采集」。工具保存系统送达的各应用通知，支持手动获取通知栏快照、查看字段、模拟账本识别、筛选和脱敏导出。无网络权限，不改变账本的通知权限、诊断范围、规则或流水。手机操作见 [采样使用指南](sampler/guide.html)。
+
+在仓库根目录使用已有签名构建。JDK 17、Android 工具和签名目录按本机环境指定。产物为 `build/LeafSampler.apk`，不替换 `build/Leaf.apk`。
+
+~~~powershell
+$env:JAVA_HOME = 'G:\JAVA'
+.\build.ps1 -Sampler -BuildTools '..\sdk\android-15' -AndroidJar '..\sdk\android-35\android.jar' -KeyDir '..\signing'
+.\sampler\replay.ps1 -Path '.\exports\samples.jsonl'
+~~~
+
+回放每行独立调用 `Rules.analyze`，默认宽松识别微信和支付宝。可加 `-Banks` 模拟启用全部受支持银行，或加 `-Strict` 切换严格模式。手机详情为宽松模式预览，银行样本会模拟开启对应银行。两端均不读取个人配置，不做去重或入账。导出的文字经过脱敏并可能截短，与本机模拟结果可能不同。请将样本放在版本控制之外，勿提交或上传真实通知。
+
+- `sampler/src/io/leaf/bills/` 包含采样页面、通知监听、样本模型与本机加密存储。与主应用共用 Book、Rules、Trace 和 Theme 源码，应用数据按包名分开。采样开关默认关闭，开启后持续至手动暂停，发现系统权限被撤销时暂停。最近 1000 条样本逐条经 Android Keystore 密钥以 AES-GCM 加密，保存在不备份的本机数据库，超限移除最早写入的记录。清空会同时暂停并删除采样密钥。
+- 导出为 UTF-8 JSONL，按写入顺序从新到旧，每行一条。版本 `version=1`，`event` 为 `posted`（发布或更新）或 `snapshot`（快照），`app/pkg/id` 为应用名、包名和通知 ID，`posted/received` 为 Unix 毫秒，`group/ongoing` 标记分组摘要和常驻。应用名不可用时回退到已知平台名或包名。ID 可能重复，不作为交易标识。
+- `title/text/big/extra` 对应标题、正文、展开正文和辅助行，包含可用的最新消息。各字段按账本输入上限截取到 1600 个字符，辅助行每行最多 400 个字符。导出再用 Trace.mask 处理，每字段最多取前 1200 个字符进行脱敏。`hidden` 表示发现敏感内容，`unreadable` 表示字段读取失败，这两类记录只含元数据。`truncated` 表示有截短，`masked` 表示已执行脱敏，不能保证匿名。
+- `test.ps1` 同时运行 `tests/SampleCheck.java` 和 `tests/ReplayCheck.java`。系统通知交付、授权和设备密钥需用安卓设备或模拟器另行验证。
+
 ## 主要入口
 
 底部可切换「账本」「统计」「空间」「设置」。在账本页右下角可点「记一笔」，右上角可点「导入」或导出全部月份 CSV；在「统计」查看月度和年度收支，在「空间」打开自己的网页。「设置」分为「记账与同步」「识别与通知」和「外观」三组。

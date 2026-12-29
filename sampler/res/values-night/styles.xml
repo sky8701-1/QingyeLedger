@@ -1,0 +1,10 @@
+<resources>
+    <style name="SamplerTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#39A886</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">#0F1614</item>
+        <item name="android:navigationBarColor">#0F1614</item>
+        <item name="android:windowBackground">#0F1614</item>
+    </style>
+</resources>

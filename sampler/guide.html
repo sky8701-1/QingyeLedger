@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>青叶通知采样 1.0 · 使用指南</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#17392f;font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:800px;margin:auto;padding:24px 14px 50px}header,section{margin-bottom:16px;padding:clamp(20px,5vw,34px);background:#fff;border-radius:22px}
+header{background:linear-gradient(120deg,#166855,#0e473b);color:#fff}header small{color:#e0f5ae;font-weight:700;letter-spacing:.08em}header p{color:#cfeada;margin-bottom:0}
+h1,h2{line-height:1.4;margin:0 0 10px}h1{font-size:clamp(27px,5vw,37px);margin-top:12px}h2{font-size:22px}p,ol,ul{margin:8px 0}ol,ul{padding-left:1.35em}li+li{margin-top:9px}
+a,strong{color:#125748}aside{background:#edf5eb;padding:14px 18px;border-radius:12px;margin-top:18px}aside.caution{background:#fff3df;color:#804508}
+code{font: .92em/1.6 Consolas,monospace;overflow-wrap:anywhere}pre{background:#edf5eb;padding:14px;border-radius:10px;white-space:pre-wrap}footer{padding:0 14px;color:#526961;font-size:14px}
+@media print{body,header,header p,header small{color:#17392f;background:#fff}section{break-inside:avoid}main,section{padding:8px}}
+</style></head>
+<body><main>
+<header><small>ANDROID 9 及以上　·　独立工具 1.0</small>
+<h1>青叶通知采样</h1>
+<p>想查某一笔付款为什么没有识别？采集一条通知，点开看系统给了哪些文字、账本如何判断，再导出这条样本用于调试。</p></header>
+<section><h2>第一次使用</h2>
+<ol>
+<li>把 <code>Qingye-Sampler-1.0.apk</code> 传到自己的手机安装。它能和青叶账本并存，两者的权限和数据分开。</li>
+<li>打开「青叶通知采样」，点<strong>「授权通知访问」</strong>。在系统页面选择同名应用，阅读系统提示并允许。也可以在系统设置中搜索「通知使用权」。</li>
+<li>回到工具，点<strong>「开始采集」</strong>并确认。看到「正在采集」即可切到其他应用。离开页面后仍会采集，结束时请点「暂停采集」。</li>
+<li>让另一个应用产生一条不含隐私的测试通知，再返回查看。要读取已在通知栏显示的通知，点<strong>「采集当前通知」</strong>。快照会单独标记，可能与已收到的推送重复。</li>
+</ol>
+<aside>接收范围包含聊天、短信应用的通知、支付推送和系统提醒等。工具没有网络权限，最近 1,000 条在本机加密保存，超出后移除最早的样本。不会自动写入青叶账本、同步或调用 AI。</aside></section>
+<section><h2>找出漏记的原因</h2>
+<p>点「全部应用」选来源，或点「搜索关键词」输入应用名、包名、商户等。两项筛选可以一起用，只改变显示和导出范围。点样本查看时间、包名、通知 ID、分组标记、标题、正文、展开正文和辅助行。</p>
+<ul>
+<li><strong>显示「账本尚未支持此应用」</strong>时，请留意实际包名和通知格式，方便之后增加来源。</li>
+<li><strong>显示「待核对」或「跳过」</strong>时，查看原因和金额是否合理。手机模拟使用账本的默认宽松规则，支持的银行会模拟开启。不会读取你在账本中修改的过滤词。</li>
+<li><strong>重复出现</strong>可能是同一条通知更新、系统分组摘要或手动快照。样本数不等于交易笔数。</li>
+<li><strong>只有标题或没有文字</strong>时，应用可能只提供了自定义视图，或系统已隐藏内容。超长字段会标明截短。监听断开期间已消失的通知无法补采。</li>
+</ul></section>
+<section><h2>只导出需要的样本</h2>
+<p>点详情里的<strong>「导出此条」</strong>最方便。要导出多条，先确认列表左上角的匹配数量，再点「导出」。核对脱敏预览后选择本地保存位置。文件是 UTF-8 格式的 <code>.jsonl</code>，每行一条，最新的在前。</p>
+<aside class="caution">识别到验证码、密码或口令时，整条通知的文字不保存。导出时还会遮盖部分号码、余额、链接和邮箱。自动识别可能遗漏隐私，文件未加密，仍可能含聊天、人名、商户和金额。请逐条核对，避免外传整份记录。</aside>
+<p>详情里可删除单条。点「清空」会暂停并删除所有本机样本，包括筛选外的记录。导出的文件需自行删除。以后不用时，在系统设置撤销通知访问权限。</p></section>
+<section><h2>在开发电脑上回放</h2>
+<p>将核对过的文件放在电脑本地，例如存为 <code>D:\QingyeLedger\work\Ledger\exports\samples.jsonl</code>，按需新建 <code>exports</code> 文件夹。在本机 PowerShell 执行以下命令，路径按实际文件修改。</p>
+<pre><code>Set-Location -LiteralPath 'D:\QingyeLedger\work\Ledger'
+$env:JAVA_HOME = 'G:\JAVA'
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\sampler\replay.ps1 -Path .\exports\samples.jsonl</code></pre>
+<p>程序使用当前源码逐行模拟，输出暂记、待核对、跳过的数量和原因。默认识别微信与支付宝。命令末尾加 <code>-Banks</code> 可模拟开启全部受支持银行，加 <code>-Strict</code> 可测试严格模式。脱敏或截短可能改变结果。</p>
+</section>
+<footer>平台说明　<a href="https://developer.android.com/reference/android/service/notification/NotificationListenerService">Android 通知监听与当前通知</a>　·　<a href="https://developer.android.com/about/versions/15/behavior-changes-all#otp-redaction">Android 15 敏感通知保护</a></footer>
+</main></body></html>

@@ -1,0 +1,55 @@
+package io.leaf.bills;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.Arrays;
+import static io.leaf.bills.Check.ok;
+
+final class SampleCheck {
+    static Sample sample(String pkg, String title, String text, String big, String... other) {
+        return Sample.capture(pkg, "测试应用", 10, 1798100000123L, 1798100000521L, false, true,
+            false, title, text, big, "", Arrays.asList(other));
+    }
+
+    static void run() throws Exception {
+        Sample novel = sample("demo.weather", "明日天气", "多云\n转晴", "15°C", "上海", "体感舒适");
+        ok(novel.matches("demo.weather", "weather") && novel.matches("", "多云")
+            && novel.matches("", "体感") && novel.matches("", "测试应用")
+            && !novel.matches("demo", ""), "sampler accepts and filters arbitrary apps and fields");
+        JsonObject row = JsonParser.parseString(novel.exportLine()).getAsJsonObject();
+        ok(row.get("version").getAsInt() == 1 && row.get("pkg").getAsString().equals("demo.weather")
+            && row.get("event").getAsString().equals("posted") && row.get("id").getAsInt() == 10
+            && row.get("ongoing").getAsBoolean() && row.get("received").getAsLong() - row.get("posted").getAsLong() == 398
+            && row.get("masked").getAsBoolean() && !novel.exportLine().contains("\n"), "one versioned JSON line per callback");
+        Sample round = Sample.decode(novel.encode());
+        ok(round.exportLine().equals(novel.exportLine()) && round.extra.equals("上海  /  体感舒适"), "sample storage roundtrip");
+        for (String s : new String[]{"验\u200b证码", "ＯＴＰ", "PIN", "口 令", "密码", "verification code", "动态口令"}) {
+            Sample secret = sample("demo", "私人通知", "345678", "付款 50 元", s);
+            ok(secret.hidden && secret.title.isEmpty() && secret.text.isEmpty() && secret.big.isEmpty()
+                && secret.extra.isEmpty() && !secret.exportLine().contains("345678")
+                && !secret.matches("", "私人通知"), "sampler protects all fields " + s);
+        }
+        String longText = String.join("", java.util.Collections.nCopies(1700, "文"));
+        for (String code : new String[]{"Your code is 4912", "4912 is your code", "Use co\u200bde ４９１２", "４９１２"}) {
+            ok(sample("demo", "账户", code, "").hidden, "additional code formats suppressed");
+        }
+        ok(sample("demo", "验", "证", "码 788484").hidden &&
+            sample("demo", "通知", longText + "密码", "", "示例").hidden &&
+            sample("demo", "通知", "788484", "", longText, "OTP").hidden,
+            "sampler checks split and late markers before clipping");
+        Sample clipped = sample("demo", "通知", longText, "", longText);
+        ok(clipped.truncated && clipped.text.length() == 1600 && clipped.extra.length() == 400, "clipping is visible");
+        Sample pay = Sample.capture(Book.WECHAT, "微信", 33, 1798100000123L, 1798100000789L, false, false,
+            true, "微信支付", "通知摘要", "", "支付成功 12.50 元，商户：星河超市", Arrays.asList("辅助字段"));
+        ok(pay.event.equals("snapshot") && pay.extra.startsWith("支付成功") && pay.verdict().contains("12.50"), "active notification uses real parser and latest message");
+        Sample grouped = Sample.capture(Book.ALIPAY, "支付宝", 7, 1798100000123L, 1798100000789L, true, false,
+            false, "支付宝", "付款成功 5 元", "", "", Arrays.asList());
+        ok(grouped.verdict().contains("核对") && grouped.group, "group status is replayed");
+        Sample mask = sample("demo", "尾号1234", "余额 987.65，张三 13500001111", "a@example.org", "https://example.org/token");
+        String out = mask.exportLine();
+        ok(!out.contains("1234") && !out.contains("987.65") && !out.contains("13500001111")
+            && !out.contains("example.org") && mask.text.contains("13500001111"), "export masks identifiers without changing local samples");
+        ok(!sample("other", "标题", "", "").verdict().isEmpty()
+            && sample("other", "", "", "").text.isEmpty(), "unlisted sources and empty fields remain diagnosable");
+    }
+}

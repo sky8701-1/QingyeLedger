@@ -131,6 +131,8 @@ public class Check {
         testCategoryMemory();
         TraceCheck.run();
         RuleCheck.run();
+        SampleCheck.run();
+        ReplayCheck.run();
         if("offline".equals(args[1]))DirectCheck.run(null,null);
         else transport(args[1],b,ali);
         System.out.println("TOTAL PASS "+tests);
