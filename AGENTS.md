@@ -1,5 +1,54 @@
 # 青叶账本项目指引
 
+本指引适用于青叶账本 Git 仓库。用中文与用户沟通并撰写提交说明。修改前先读相关源码和测试，产品行为见 `README.md`，手机操作说明见 `guide.html`。
+
+## 项目结构
+
+本机仓库根目录为 `D:\QingyeLedger\work\Ledger`。项目用 PowerShell 脚本和 JDK 17 构建，源码兼容 Java 8。安卓包名、版本和 API 级别以 `AndroidManifest.xml` 为准。
+
+安卓与共享代码位于 `src/io/leaf/bills/`。
+
+| 修改范围 | 主要入口 |
+| --- | --- |
+| 安卓界面与资源 | `Main.java`、`RuleSettings.java`、`ReviewPanel.java`、`Monitor.java` 和根目录 `res/` |
+| 通知采集、识别、人工核对 | `Capture.java` → `Rules.java` → `Inbox.java` 或 `Book.java` |
+| 本机加密存储和诊断 | `Vault.java`、`Diagnostics.java`、`Trace.java` |
+| 流水模型、账单导入与去重 | `Book.java`、`Bills.java` |
+| WebDAV 传输、JSON 合并与后台任务 | `Dav.java`、`Direct.java`、`SyncJob.java` |
+
+电脑端只读工具入口为 `desktop/Reader.java`，与安卓端共用账本和同步代码。`lib/` 保存构建依赖及其许可证。新增共享类时检查 `test.ps1` 和 `reader.ps1` 的显式编译清单，保持共享代码可在桌面 JVM 上运行。
+
+## 本机测试与构建
+
+从仓库根目录执行以下 PowerShell 命令。其他机器按实际安装位置调整 JDK 和 Android SDK 路径。
+
+```powershell
+$env:JAVA_HOME = 'G:\JAVA'
+.\test.ps1
+```
+
+- 完整测试使用合成数据、临时证书和 `127.0.0.1` 上的 HTTPS 测试服务。`.\test.ps1 -Offline` 可用于快速检查，不覆盖完整的网络测试。不要用用户的真实网盘、账单或支付通知做测试样本。
+- `tests/Check.java` 是测试入口。通知规则和诊断用 `RuleCheck.java`、`TraceCheck.java`，同步用 `DirectCheck.java`、`WebCheck.java`。修复问题时补充能复现该问题的测试。
+- 电脑端执行 `.\reader.ps1`，生成 `build/LeafReader.jar`。安卓端使用下方命令，生成 `build/Leaf.apk`。改到两端共用的代码时，验证两端构建。
+- 桌面测试无法验证手机通知送达、Android Keystore 或系统后台调度。报告中区分模拟测试和真机结果。
+
+本机发布构建沿用原签名。`build.ps1` 在密钥不存在时会生成新密钥。覆盖升级前先确认签名文件齐全，缺失时停止该构建，避免更换签名。
+
+```powershell
+if (!(Test-Path -LiteralPath '..\signing\ledger.p12') -or
+    !(Test-Path -LiteralPath '..\signing\local-signing.txt')) {
+    throw '缺少原签名文件，请检查签名目录。'
+}
+.\build.ps1 -BuildTools '..\sdk\android-15' -AndroidJar '..\sdk\android-35\android.jar' -KeyDir '..\signing'
+```
+
+## 修改时保护的数据与行为
+
+- 涉及交易金额时，内部按整数分处理，原账本 JSON 使用元。按 `Asia/Shanghai` 处理记账日期，保留原始 ID、毫秒创建时间、预算和未知字段。检查 JSON 与 CSV 重复导入时是否多记。
+- 保持通知采集、识别和诊断分离。验证码和密码保护独立于过滤词。银行来源和诊断默认关闭。人工核对项在确认前不计入正式收支，不导出或同步。诊断日志只留本机。
+- WebDAV 支持自定义地址和坚果云预设。明文 JSON 和加密副本独立处理。保留条件写入、冲突检查与写后校验。解密失败时停止该次同步，避免回退到明文写入。
+- 使用说明、配置或文件格式变化时，同步更新相关文档。打包源码时排除签名材料、真实凭据、个人数据和构建目录。
+
 ## 完成代码修改后自动提交
 
 用户已授权在本仓库进行本地提交。每次完成一项代码修改后，由执行任务的助手依次完成以下步骤，无需再次询问是否提交。
