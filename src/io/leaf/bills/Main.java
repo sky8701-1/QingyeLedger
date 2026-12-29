@@ -71,8 +71,10 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 Map<String,String> memory;
                 try{memory=CategorySettings.read(app);}catch(Exception problem){memory=null;}
                 final Map<String,String> learned=memory;
+                AiClient.Config ai=AiAssist.read(app);
                 runOnUiThread(()->{if(alive()&&n==request){
                     settings.categories.loaded(learned);
+                    settings.categories.ai.saved=ai;
                     reviewPanel.box=q==null?new Inbox():q;reviewPanel.error=q==null;
                     book=b;visible=rows;cfg=c;loading=false;error="";render(keep);
                 }});
@@ -137,7 +139,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         if(!error.isEmpty()&&page.needsLedger()){
             title("暂时无法读取",error);
             action(content,"重试",()->refresh(false));
-            if(page.parent!=null)action(content,"返回设置",()->go(page.parent));
+            if(page.parent!=null)action(content,"返回设置",()->go(Page.SETTINGS));
         }else if(page==Page.HOME)home();
         else if(page==Page.STATS)stats.show();
         else settings.show();
@@ -237,7 +239,11 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         else if(r.local())b.setNegativeButton("编辑",(a,i)->edit(r));
         if(!r.refund&&categories.enabled()&&!categories.failed&&Categories.generic(r.category)){
             String key=Categories.key(r.party,r.detail,r.income);
-            if(!key.isEmpty())b.setNeutralButton("记住分类",(a,i)->categories.edit(key,cat));
+            if(categories.ai.eligible(r))b.setNeutralButton("分类建议",(d,i)->
+                new AlertDialog.Builder(this).setTitle("分类建议").setItems(new String[]{"AI 推荐","手动记住分类"},(dialog,index)->{
+                    if(index==0)categories.ai.recommend(r);else categories.edit(key,cat);
+                }).show());
+            else if(!key.isEmpty())b.setNeutralButton("记住分类",(a,i)->categories.edit(key,cat));
         }
         b.show();
     }

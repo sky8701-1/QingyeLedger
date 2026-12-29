@@ -8,9 +8,9 @@
 
 - 「设置 → 自动记账」可管理通知权限、暂停或继续识别、恢复已隐藏或忽略的记录、导入账单和查看核对说明。
 - 「设置 → 云端同步」可配置 WebDAV、打开旧版账本、预览并同步、处理冲突、调整定时同步频率、另存同步前备份或断开连接。
-- 「设置 → 智能分类」可开启或关闭「自动推荐分类」，添加、修改或删除本机分类记忆。
+- 「设置 → 智能分类」可管理本机自动推荐、分类记忆和可选的「AI 辅助分类」。
 
-下方可调整识别规则、管理过滤词、选择银行和开启通知诊断。在子页点「返回设置」或使用系统返回键，即可回到设置首页。
+下方可调整识别规则、管理过滤词、选择银行和开启通知诊断。在子页使用系统返回键可回到上一级。
 
 ## 统计分析
 
@@ -26,6 +26,22 @@
 已有明确分类优先。对分类为空或只有「其他」「商户消费」等笼统标记的流水，先按收支方向和商户或备注全名匹配本机记忆，再按关键词推荐。推荐结果仅用于本机显示和统计，不改写已有流水、CSV 导出或同步内容。编辑原有流水时，可点「点此采用」写入建议分类。只改金额或日期会保留原分类。退款始终单列。
 
 手动改分类时，若商户或备注可用，「记住此分类」默认勾选。仅想修改当前一笔时可取消勾选。分类记忆仅在本机加密保存，不随账本同步。在「设置 → 智能分类」关闭自动推荐后，账本和统计恢复显示原分类，已有记忆保留。
+
+### AI 辅助分类
+
+AI 默认关闭。应用未内置模型，也不会自动读取已有云端密钥。保持「自动推荐分类」开启，在「设置 → 智能分类 → AI 辅助分类 → 配置模型」选择服务，填好后点「保存并启用」。
+
+| 服务 | 连接设置 |
+| --- | --- |
+| [DeepSeek](https://api-docs.deepseek.com/zh-cn/) | 固定地址 `https://api.deepseek.com`，预填模型 `deepseek-flash`。请自行填写 API Key。 |
+| 自定义 API | 使用兼容 OpenAI 的 HTTPS 服务，填写基址（如 `https://example.org/v1`）或以 `/chat/completions` 结尾的完整地址、模型名称。按服务要求填写 API Key。 |
+| 本地模型 | 先自行启动 [Ollama 等兼容服务](https://docs.ollama.com/openai)，填写已安装的模型名，如 `qwen2.5:7b`。仅支持 HTTP，不发送密钥。手机本机用 `localhost` 或 `127.0.0.1`，例如 `http://127.0.0.1:11434/v1`。仅安卓模拟器可用 `http://10.0.2.2:11434/v1` 访问电脑上的服务。 |
+
+- 「查看离线示例」展示预设结果，不联网。点「测试连接」再点「发送样例」，会用虚构交易调用所选模型。远程测试和正式请求都可能收费。
+- 默认勾选「仅在本地未匹配时推荐」。取消后，关键词已匹配时也能询问模型。明确分类、本机记忆仍优先，退款不参与。记账或核对时点「AI 推荐」才会进入预览，导入、统计和后台任务不会调用模型。
+- 请逐笔检查服务地址、收支方向和从商户或备注提取的文字。脱敏可能遗漏人名等隐私，发现敏感信息请取消。点「发送并分类」后才发出请求。模型自评把握度低于 80% 时需仔细核对，返回「其他」时请手动判断。采用建议后可修改，保存时生效。
+- 「查看待分类流水」在本机筛选历史正式流水，也可从流水详情点「分类建议 → AI 推荐」。采用后可保存为本机分类记忆，不改写历史流水。
+- 模型设置和密钥仅在本机加密保存，不随账本同步。可点「暂停使用」保留设置，或点「清除 AI 配置」移除连接和密钥。两者均保留账本与分类记忆。
 
 ## 识别与核对
 
@@ -72,6 +88,7 @@
 - 同目录的 Stats 汇总正式流水，StatsPage 和 StatsCharts 展示统计与图表，StatsDemo 提供只读示例。Categories 匹配分类记忆和关键词，CategoryMemory 校验和编解码分类记忆。相关测试见 `tests/StatsCheck.java` 和 `tests/CategoryCheck.java`。
 - `settings/io/leaf/bills/` 集中维护安卓设置。SettingsPage 组织首页和子页，CaptureSettings 管理自动记账与通知权限，SyncSettings 提供 WebDAV 连接、同步与备份操作，RuleSettings 管理识别规则，Monitor 展示通知诊断。通知采集、模拟和设置界面共用 NotificationPreferences。构建脚本将 `src/` 和 `settings/` 作为同一 Java 包的两个源码根目录。
 - 设置目录下的 CategorySettings 管理智能分类开关和本机记忆，CategoryEditor 为手工记账和核对入账提供分类建议。
+- 同目录的 AiForm 和 AiAssist 管理模型连接、预览和建议。源目录 `src/io/leaf/bills/` 下的 AiPrompt 处理脱敏与结果校验，AiClient 负责连接配置与请求。相关测试见 `tests/AiPromptCheck.java` 和 `tests/AiClientCheck.java`。
 - desktop/Reader.java 是电脑端只读取账工具。它调用 GET，保存 CSV 时拒绝覆盖已有文件。
 - 本地 JSON 流式读取使用 Gson 2.14.0，电脑端同时打包 Error Prone 2.48.0 的 CheckReturnValue 注解。依赖来自本机 Apache Maven 分发包，均以 Apache 2.0 许可提供，见 lib 目录。
 - lib/zip4j.jar 是 Maven Central 的 net.lingala.zip4j:zip4j:2.12.0。SHA-256 为 952CB751CD8EA7EC0397EDC598BA8C9C772BDB4AB8CAF4AA36F32653F0CE8CFA。项目见 [Zip4j](https://github.com/srikanth-lingala/zip4j)，作者 Srikanth Reddy Lingala。许可证见 lib/LICENSE-2.0.txt。本项目不修改该库的源码。
@@ -84,7 +101,7 @@
 .\build.ps1
 ~~~
 
-可用 -BuildTools 和 -AndroidJar 指定构建工具目录及 android.jar 路径。输出在 build 目录。test.ps1 -Offline 使用内存模拟网盘。完整测试 test.ps1 仅在 127.0.0.1 启动一次性 HTTPS 测试服务，使用模拟数据和临时测试证书。单测采用桌面 JVM，不会请求通知权限，也不测试设备上的 Android Keystore 和系统调度。
+可用 -BuildTools 和 -AndroidJar 指定构建工具目录及 android.jar 路径。输出在 build 目录。test.ps1 -Offline 使用内存模拟网盘。完整测试 test.ps1 在 127.0.0.1 启动临时 HTTPS 网盘和 HTTP、HTTPS 模型模拟服务，使用合成数据和临时测试证书。单测采用桌面 JVM，不会请求通知权限，也不测试设备上的 Android Keystore 和系统调度。
 
 首次构建 APK 时脚本会在 private 目录生成独立的签名密钥和随机密码文件，可通过 -KeyDir 改为自己的安全目录。请限制访问、分开备份密码与密钥，不要纳入版本控制或对外分发。发行 APK 的签名材料仅保留于原始构建工作目录，不在此源码包中。自行重新构建的 APK 默认使用新签名，不能覆盖安装不同签名的版本。更换版本前请验证云端恢复和 CSV 备份，切勿直接清除应用数据。
 

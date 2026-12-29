@@ -58,5 +58,13 @@ final class CategoryCheck {
             "classified notice stays provisional");
         ok(Categories.generic("商户消费")&&Categories.generic("扫二维码付款")&&!Categories.generic("餐饮美食"),
             "generic transaction types can be refined, explicit labels remain");
+        ok(personal.allowAi(input.lines.get(4),true)&&!personal.allowAi(input.lines.get(3),true)
+            &&personal.allowAi(input.lines.get(3),false),"AI fallback consults keywords unless second opinions enabled");
+        ok(!personal.allowAi(input.lines.get(0),false)&&!personal.allowAi(input.lines.get(1),false)
+            &&!personal.allowAi(input.lines.get(2),false)&&!defaults.allowAi(pending,false),
+            "AI never supersedes memory, explicit classifications, refunds or pending notices");
+        input.lines.get(4).hidden=true;
+        ok(!personal.allowAi(input.lines.get(4),false)&&!personal.allowAi("","","验证码123456",false,false)
+            &&!personal.allowAi("","","  ",false,false),"exclude hidden, sensitive and blank descriptions from AI");
     }
 }

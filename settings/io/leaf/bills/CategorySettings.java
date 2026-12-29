@@ -11,12 +11,13 @@ import java.util.function.Function;
 /** Classification is an overlay for imported records. Only an explicit save edits a local row. */
 final class CategorySettings {
     private final Main a;
+    final AiAssist ai;
     private Map<String,String> memory=Collections.emptyMap();
     Categories classifier=new Categories(memory);
     boolean failed;
     private int limit=20;
 
-    CategorySettings(Main owner){a=owner;}
+    CategorySettings(Main owner){a=owner;ai=new AiAssist(a,this);}
 
     static Map<String,String> read(Context context)throws Exception{
         return CategoryMemory.decode(Vault.read(context,CategoryMemory.FILE));
@@ -68,6 +69,7 @@ final class CategorySettings {
         });
         a.hint(p,"记账或核对时，填写备注即可推荐分类。比如「美团外卖」归为餐饮，「滴滴出行」归为交通。");
         a.hint(p,"已有明确分类优先。导入账单、通知和历史记录的推荐只用于本机展示与统计，原始文件和同步内容保持不变。");
+        ai.entry();
         if(failed){
             a.hint(p,"无法读取本机分类记忆。内置规则仍可使用，重新读取前不会覆盖记忆。");
             a.action(p,"重新读取",()->a.refresh(true));

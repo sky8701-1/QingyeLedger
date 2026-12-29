@@ -31,12 +31,13 @@ final class SettingsPage {
         LinearLayout head=a.box(true);
         a.fill(a.content,head);
         a.weight(head,a.label(a.page.title,24,a.ink,true));
-        head.addView(a.button("返回设置",a.mint,a.green,()->a.go(a.page.parent)));
+        head.addView(a.button("返回"+a.page.parent.title,a.mint,a.green,()->a.go(a.page.parent)));
         a.gap(a.content,14);
         switch(a.page){
             case CAPTURE: capture.show();break;
             case CLOUD: sync.show();break;
             case CATEGORIES: categories.show();break;
+            case AI: categories.ai.show();break;
             case WORDS: rules.words();break;
             case BANKS: rules.banks();break;
             case DIAGNOSTICS: monitor.center();break;

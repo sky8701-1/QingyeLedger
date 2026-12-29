@@ -96,6 +96,19 @@ final class Categories {
         return "";
     }
 
+    // Explicit categories and learned preferences always win, even in second-opinion mode.
+    boolean allowAi(String original,String party,String note,boolean income,boolean onlyUnknown){
+        if(!generic(original)||Rules.sensitive(party)||Rules.sensitive(note))return false;
+        if(normalize(party).isEmpty()&&normalize(note).isEmpty())return false;
+        if(learned.containsKey(key(party,note,income)))return false;
+        return !onlyUnknown||suggest(party,note,income).isEmpty();
+    }
+
+    boolean allowAi(Book.Row row,boolean onlyUnknown){
+        return !row.refund&&!row.hidden&&!row.notice&&
+            allowAi(row.category,row.party,row.detail,row.income,onlyUnknown);
+    }
+
     String resolve(Book.Row row){
         if(row.refund)return "退款";
         if(!generic(row.category))return row.category;

@@ -125,6 +125,8 @@ public class Check {
         testPages();
         StatsCheck.run();
         CategoryCheck.run();
+        AiClientCheck.run("offline".equals(args[1]));
+        AiPromptCheck.run();
         testCategoryMemory();
         TraceCheck.run();
         RuleCheck.run();
@@ -138,6 +140,8 @@ public class Check {
         for(Page page:Page.values())if(page.parent==null)tabs.add(page);
         ok(tabs.equals(Arrays.asList(Page.HOME,Page.STATS,Page.SETTINGS)),
             "ledger, statistics and settings in bottom navigation");
+        ok(Page.AI.parent==Page.CATEGORIES&&Page.AI.tab()==Page.SETTINGS&&Page.AI.needsLedger(),
+            "AI connections are nested under categories and keep the settings tab");
         for(Page page:Arrays.asList(Page.CAPTURE,Page.CLOUD,Page.CATEGORIES,Page.WORDS,Page.BANKS,Page.DIAGNOSTICS)){
             ok(page.tab()==Page.SETTINGS&&page.parent==Page.SETTINGS,
                 page+" highlights and returns to settings");
@@ -235,6 +239,7 @@ public class Check {
         });
         s.start();
         try{
+            AiClientCheck.https(s);
             String url="https://127.0.0.1:"+s.getAddress().getPort()+"/personal";
             Dav.Settings cfg=new Dav.Settings(url,"user","pass",secret,true);
             ok(Dav.Settings.decode(cfg.encode()).auto,"settings round trip");

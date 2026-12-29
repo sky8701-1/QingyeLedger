@@ -12,6 +12,7 @@ final class CategoryEditor implements TextWatcher,AdapterView.OnItemSelectedList
     private final EditText note,category;
     private final CheckBox remember;
     private final TextView hint;
+    private final TextView ai;
     private final String original;
     private final Book.Row previous;
     private final int linkColor,defaultColor;
@@ -33,6 +34,8 @@ final class CategoryEditor implements TextWatcher,AdapterView.OnItemSelectedList
         a.fill(p,remember);
         hint=a.label("",13,a.sub,false);
         a.fill(p,hint);
+        ai=a.button("AI 推荐",a.mint,a.green,this::ask);
+        a.fill(p,ai);
         note.addTextChangedListener(this);
         category.addTextChangedListener(this);
         kind.setOnItemSelectedListener(this);
@@ -82,6 +85,23 @@ final class CategoryEditor implements TextWatcher,AdapterView.OnItemSelectedList
         hint.setText(tip);
         hint.setVisibility(tip.isEmpty()?View.GONE:View.VISIBLE);
         hint.setTextColor(hint.isClickable()?linkColor:defaultColor);
+        ai.setVisibility(canAsk(index)?View.VISIBLE:View.GONE);
+    }
+
+    private boolean canAsk(int index){
+        if(!settings.ai.active()||index<0||index>1||draft!=null&&!draft.trim().isEmpty())return false;
+        String memo=note.getText().toString().trim();
+        return memo.length()<=240&&settings.classifier.allowAi(original,"",memo,index==1,settings.ai.saved.onlyUnknown);
+    }
+
+    private void ask(){
+        int index=kind.getSelectedItemPosition();
+        if(!canAsk(index))return;
+        String memo=note.getText().toString().trim();
+        settings.ai.request("",memo,index==1,chosen->{
+            if(ai.isShown()&&index==kind.getSelectedItemPosition()&&canAsk(index)
+                    &&memo.equals(note.getText().toString().trim()))category.setText(chosen);
+        });
     }
 
     // A display-only recommendation must not change a synced row on an amount/date edit.
