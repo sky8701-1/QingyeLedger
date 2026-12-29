@@ -49,9 +49,13 @@ final class SamplerStore {
         this.app = app;
         prefs = app.getSharedPreferences("sampling", Context.MODE_PRIVATE);
         enabled = prefs.getBoolean("enabled", false);
+        // Version 1.0 had no recovery boundary. Never import its notification history.
+        if (enabled && !prefs.contains("since"))
+            prefs.edit().putLong("since", System.currentTimeMillis()).apply();
     }
 
     boolean enabled() { return enabled; }
+    long since() { return enabled ? prefs.getLong("since", 0) : 0; }
     boolean failed() { return prefs.getBoolean("failed", false); }
     boolean allowed() {
         return app.getSystemService(NotificationManager.class)
@@ -65,9 +69,15 @@ final class SamplerStore {
     void changed() { if (observer != null) observer.run(); }
 
     void setEnabled(boolean active) {
+        if (active && !allowed()) return;
         generation++;
         enabled = active;
-        prefs.edit().putBoolean("enabled", active).remove("failed").apply();
+        SharedPreferences.Editor edit = prefs.edit().putBoolean("enabled", active).remove("failed");
+        if (active) edit.putLong("since", System.currentTimeMillis());
+        else edit.remove("since");
+        edit.apply();
+        if (active) SamplerHealth.check(app);
+        else SamplerHealth.stopped(app);
         changed();
     }
 
@@ -75,21 +85,32 @@ final class SamplerStore {
         if (generation != token) return;
         generation++;
         enabled = false;
-        prefs.edit().putBoolean("enabled", false).putBoolean("failed", true).apply();
+        prefs.edit().putBoolean("enabled", false).remove("since").putBoolean("failed", true).apply();
+        SamplerHealth.stopped(app);
         changed();
     }
 
     interface ReadNotification { Sample read(); }
-    void enqueue(ReadNotification source) {
+    void enqueue(String key, long posted, boolean manual, ReadNotification source) {
         if (!enabled) return;
         int token = generation;
         IO.execute(() -> {
             if (generation != token) return;
             try {
+                String identity = manual ? null : Recovery.token(key, posted);
+                if (identity != null && seen(identity)) return;
                 Sample sample = source.read();
                 if (generation != token) return;
-                insert(sample);
-                UI.post(this::changed);
+                insert(sample, identity);
+                UI.post(() -> {
+                    if (generation != token) return;
+                    if (!manual) {
+                        if (sample.posted > since() && sample.posted <= sample.received)
+                            prefs.edit().putLong("since", sample.posted).apply();
+                        SamplerHealth.record(app, "received", sample.received);
+                    }
+                    changed();
+                });
             } catch (Exception e) {
                 UI.post(() -> failed(token));
             }
@@ -103,6 +124,7 @@ final class SamplerStore {
             try {
                 current.execSQL("CREATE TABLE IF NOT EXISTS samples (" +
                     "seq INTEGER PRIMARY KEY AUTOINCREMENT, iv BLOB NOT NULL, payload BLOB NOT NULL)");
+                current.execSQL("CREATE TABLE IF NOT EXISTS seen (token TEXT PRIMARY KEY NOT NULL)");
                 db = current;
             } catch (RuntimeException ex) {
                 current.close();
@@ -137,7 +159,13 @@ final class SamplerStore {
         return key;
     }
 
-    private void insert(Sample sample) throws Exception {
+    private boolean seen(String token) {
+        try (Cursor rows = database().rawQuery("SELECT 1 FROM seen WHERE token=?", new String[]{token})) {
+            return rows.moveToFirst();
+        }
+    }
+
+    private void insert(Sample sample, String identity) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
         ContentValues values = new ContentValues();
@@ -147,6 +175,13 @@ final class SamplerStore {
         writable.beginTransaction();
         try {
             writable.insertOrThrow("samples", null, values);
+            // Keep a bounded set of delivery identities across process death and single deletes.
+            // Manual snapshots intentionally do not change automatic collection history.
+            if (identity != null) {
+                writable.execSQL("INSERT INTO seen(token) VALUES(?)", new Object[]{identity});
+                writable.execSQL("DELETE FROM seen WHERE rowid <= (SELECT rowid FROM seen " +
+                    "ORDER BY rowid DESC LIMIT 1 OFFSET " + LIMIT + ")");
+            }
             writable.execSQL("DELETE FROM samples WHERE seq <= (SELECT seq FROM samples " +
                 "ORDER BY seq DESC LIMIT 1 OFFSET " + LIMIT + ")");
             writable.setTransactionSuccessful();
@@ -181,12 +216,16 @@ final class SamplerStore {
     }
 
     void erase(Sample one) {
-        if (one == null) setEnabled(false);
+        if (one == null) {
+            setEnabled(false);
+            SamplerHealth.record(app, "received", 0);
+        }
         int token = generation;
         IO.execute(() -> {
             try {
                 if (one == null) {
                     database().delete("samples", null, null);
+                    database().delete("seen", null, null);
                     key = null;
                     keystore().deleteEntry(ALIAS);
                 } else {

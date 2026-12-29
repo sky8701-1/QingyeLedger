@@ -24,6 +24,8 @@ final class ReplayCheck {
         String exported = run(refund.exportLine(), false, false, true);
         ok(exported.contains("暂记 1") && exported.contains("退款") && exported.contains("8.80 元"),
             "replay exported snapshot with refund in extra field");
+        refund.event = "recovered";
+        ok(exported.equals(run(refund.exportLine(), false, false, true)), "replay recovered samples without changing verdict");
         String bank = PAY.replace(Book.WECHAT, "cmb.pb");
         String grouped = PAY.replace("\"group\":false", "\"group\":true");
         String unknown = PAY.replace(Book.WECHAT, "private.package");

@@ -12,6 +12,7 @@ final class SampleCheck {
     }
 
     static void run() throws Exception {
+        recovery();
         Sample novel = sample("demo.weather", "明日天气", "多云\n转晴", "15°C", "上海", "体感舒适");
         ok(novel.matches("demo.weather", "weather") && novel.matches("", "多云")
             && novel.matches("", "体感") && novel.matches("", "测试应用")
@@ -51,5 +52,34 @@ final class SampleCheck {
             && !out.contains("example.org") && mask.text.contains("13500001111"), "export masks identifiers without changing local samples");
         ok(!sample("other", "标题", "", "").verdict().isEmpty()
             && sample("other", "", "", "").text.isEmpty(), "unlisted sources and empty fields remain diagnosable");
+    }
+
+    static void recovery() throws Exception {
+        long now = 1798100000123L;
+        ok(Recovery.waitMillis(false, true, false, -1, now) < 0
+            && Recovery.waitMillis(true, false, false, -1, now) < 0
+            && Recovery.waitMillis(true, true, true, -1, now) < 0,
+            "do not request a bind while paused, unauthorized or already connected");
+        ok(Recovery.waitMillis(true, true, false, -1, now) == 0
+            && Recovery.waitMillis(true, true, false, now - 2, now) == Recovery.COOLDOWN - 2
+            && Recovery.waitMillis(true, true, false, now - Recovery.COOLDOWN, now) == 0,
+            "request on disconnect and rate limit duplicate triggers");
+        ok(Recovery.waitMillis(true, true, false, now, 10) == 0
+            && Recovery.PERIOD >= 900000, "elapsed clock reset and supported periodic interval");
+        ok(!Recovery.eligible(0, now, now) && !Recovery.eligible(now, now - 1, now)
+            && !Recovery.eligible(now, now + 1, now) && !Recovery.eligible(now, 0, now)
+            && !Recovery.eligible(now + 1, now, now), "exclude pre-session, pre-resume and invalid posts");
+        ok(Recovery.eligible(now - 2, now, now) && Recovery.eligible(now, now, now),
+            "active new and tied notifications remain eligible");
+        String token = Recovery.token("private-tag-A", now);
+        ok(token.equals(Recovery.token("private-tag-A", now)) && !token.contains("private-tag")
+            && !token.equals(Recovery.token("private-tag-B", now))
+            && !token.equals(Recovery.token("private-tag-A", now + 1)),
+            "same event is stable across restarts, distinct tags and updates survive");
+        Sample recovered = sample(Book.ALIPAY, "支付宝", "验证码 556688", "");
+        recovered.event = "recovered";
+        String masked = Sample.decode(recovered.encode()).exportLine();
+        ok(masked.contains("\"event\":\"recovered\"") && masked.contains("\"hidden\":true")
+            && !masked.contains("556688"), "recovered record uses normal secret suppression and export format");
     }
 }

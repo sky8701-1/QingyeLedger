@@ -8,7 +8,9 @@ import android.os.Parcelable;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 public final class SamplerListener extends NotificationListenerService {
@@ -22,14 +24,19 @@ public final class SamplerListener extends NotificationListenerService {
 
     @Override public void onListenerConnected() {
         super.onListenerConnected();
+        if (connection == this) return;
         connection = this;
+        SamplerHealth.record(this, "connected", System.currentTimeMillis());
+        SamplerHealth.check(this);
+        if (store.enabled()) collectActive(false);
         store.changed();
     }
 
     private void disconnect() {
         if (connection == this) {
             connection = null;
-            store.checkPermission();
+            SamplerHealth.record(this, "disconnected", System.currentTimeMillis());
+            SamplerHealth.check(this);
             store.changed();
         }
     }
@@ -46,28 +53,49 @@ public final class SamplerListener extends NotificationListenerService {
 
     static boolean connected() { return connection != null; }
 
-    // Snapshot is always an explicit user action. Reconnection never replays old notifications.
     static int snapshot() {
         SamplerListener live = connection;
-        if (live == null || !live.store.enabled()) return -1;
+        return live == null ? -1 : live.collectActive(true);
+    }
+
+    private boolean own(StatusBarNotification item) {
+        return item == null || getPackageName().equals(item.getPackageName());
+    }
+
+    private int collectActive(boolean manual) {
+        if (connection != this || !store.enabled() || !store.allowed()) return -1;
         try {
-            StatusBarNotification[] active = live.getActiveNotifications();
+            long since = store.since();
+            StatusBarNotification[] active = getActiveNotifications();
             if (active == null) return -1;
-            for (StatusBarNotification item : active) live.receive(item, true);
-            return active.length;
+            // Oldest first, so a partial recovery can resume without skipping older samples.
+            Arrays.sort(active, Comparator.nullsLast(Comparator.comparingLong(StatusBarNotification::getPostTime)));
+            long now = System.currentTimeMillis();
+            int count = 0;
+            for (StatusBarNotification item : active) {
+                if (own(item)) continue;
+                if (!manual && !Recovery.eligible(since, item.getPostTime(), now)) continue;
+                receive(item, manual, !manual);
+                count++;
+            }
+            return count;
         } catch (RuntimeException e) {
             return -1;
         }
     }
 
     @Override public void onNotificationPosted(StatusBarNotification item) {
-        receive(item, false);
+        receive(item, false, false);
     }
 
-    private void receive(StatusBarNotification item, boolean snapshot) {
-        if (item == null || !store.enabled() || connection != this) return;
+    private void receive(StatusBarNotification item, boolean snapshot, boolean recovered) {
+        if (own(item) || !store.enabled() || connection != this) return;
         long received = System.currentTimeMillis();
-        store.enqueue(() -> read(item, received, snapshot));
+        store.enqueue(item.getKey(), item.getPostTime(), snapshot, () -> {
+            Sample sample = read(item, received, snapshot);
+            if (recovered) sample.event = "recovered";
+            return sample;
+        });
     }
 
     private String label(String pkg) {

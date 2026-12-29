@@ -1,9 +1,13 @@
 package io.leaf.bills;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
@@ -12,6 +16,7 @@ import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -26,6 +31,7 @@ import java.util.concurrent.Executors;
 
 public final class SamplerActivity extends Activity {
     private static final int EXPORT = 40;
+    private static final int STATUS_PERMISSION = 41;
     private static final ExecutorService FILES = Executors.newSingleThreadExecutor();
     private final List<Sample> filtered = new ArrayList<>();
     private final Rows rows = new Rows();
@@ -34,6 +40,7 @@ public final class SamplerActivity extends Activity {
     private List<Sample> all = Collections.emptyList(), pending;
     private SamplerStore store;
     private Theme t;
+    private BackgroundPanel background;
     private TextView status, help, toggle, snapshot, permission, tally, choose, find, export, empty;
     private String source = "", query = "";
     private boolean visible, scheduled, loading, refreshAgain, failed;
@@ -143,8 +150,20 @@ public final class SamplerActivity extends Activity {
 
     private LinearLayout header() {
         LinearLayout head = box(false), line = box(true);
-        stretch(line, label("青叶通知采样", 23, t.ink, true));
-        line.addView(action("使用说明", t.tintInk, 0, this::instructions));
+        TextView title = label("青叶通知采样", 23, t.ink, true);
+        TextView running = action("后台运行", t.tintInk, t.tint, this::backgroundPanel);
+        TextView guide = action("使用说明", t.tintInk, 0, this::instructions);
+        Configuration config = getResources().getConfiguration();
+        if (config.screenWidthDp < 80 + 250 * config.fontScale) {
+            head.addView(title);
+            gap(head, 6);
+            stretch(line, running);
+            stretch(line, guide);
+        } else {
+            stretch(line, title);
+            line.addView(running);
+            line.addView(guide);
+        }
         head.addView(line);
         gap(head, 10);
         LinearLayout card = box(false);
@@ -194,9 +213,14 @@ public final class SamplerActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         visible = true;
-        store.checkPermission();
+        SamplerHealth.check(this);
         store.observer = this::changed;
         changed();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (background != null) background.refresh();
     }
 
     @Override protected void onStop() {
@@ -215,13 +239,14 @@ public final class SamplerActivity extends Activity {
             !active ? "采集已暂停" : ready ? "正在采集" : "等待系统连接");
         help.setText(failed || store.failed() ? "请检查可用空间和本机密钥，退出后重试。清空将永久删除全部样本。" :
             !access ? "先在系统设置中允许「青叶通知采样」访问通知，再回来开始采集。" :
-            active && !ready ? "请检查系统通知使用权和后台运行设置。" :
-            active ? "接收所有应用的新通知和更新。仅在本机加密保留最近 " + SamplerStore.LIMIT + " 条。" :
+            active && !ready ? "点「后台运行」检查连接。恢复后会尝试补采仍在通知栏的通知。" :
+            active ? "在后台接收新通知和更新。仅在本机加密保留最近 " + SamplerStore.LIMIT + " 条。" :
             "开始后接收所有应用的通知。仅本机加密保存，不联网，不写入账本。");
         permission.setVisibility(access || active ? View.VISIBLE : View.GONE);
         toggle.setText(active ? "暂停采集" : access ? "开始采集" : "授权通知访问");
         snapshot.setEnabled(active && ready);
         snapshot.setAlpha(snapshot.isEnabled() ? 1f : .55f);
+        if (background != null) background.timeline(access, active, ready);
         if (loading) refreshAgain = true;
         else if (!scheduled) {
             scheduled = true;
@@ -298,7 +323,7 @@ public final class SamplerActivity extends Activity {
             }
             LinearLayout top = (LinearLayout)cell.getChildAt(0);
             ((TextView)top.getChildAt(0)).setText(sample.app);
-            ((TextView)top.getChildAt(1)).setText((sample.event.equals("snapshot") ? "快照 · " : "") + clock.format(new Date(sample.received)));
+            ((TextView)top.getChildAt(1)).setText(eventName(sample, false) + " · " + clock.format(new Date(sample.received)));
             String body = !sample.text.isEmpty() ? sample.text : !sample.big.isEmpty() ? sample.big : sample.extra;
             String combined = (sample.title + "  " + body).trim();
             ((TextView)cell.getChildAt(2)).setText(sample.hidden ? "敏感通知 · 文字已隐藏" :
@@ -322,19 +347,161 @@ public final class SamplerActivity extends Activity {
 
     private void instructions() {
         show(new AlertDialog.Builder(this).setTitle("采集与使用")
-            .setMessage("1　授权本工具访问通知，返回后点「开始采集」。关闭页面后仍会采集，点「暂停采集」即可停止。可随时在系统设置撤销权限。\n\n"
-                + "2　通知更新也会单独记录。「采集当前通知」读取通知栏快照，可能与已有记录重复。无法恢复已划走的历史，也无法读取系统隐藏的文字。\n\n"
+            .setMessage("1　授权通知访问后点「开始采集」。离开页面后仍会在后台采集，手机重启后会尝试恢复。可随时暂停或在系统设置撤销权限。\n\n"
+                + "2　点「后台运行」检查连接。断开后会尝试重连，并补采仍在通知栏的漏接通知。已消失的通知和系统隐藏的文字无法找回。"
+                + "通知更新会单独记录。「采集当前通知」会手动保存快照，可能与已有样本重复。\n\n"
                 + "3　按应用或关键词查找，点一条查看本机原文与账本规则的模拟结果。筛选只影响显示和导出。可单条删除或暂停并清空。\n\n"
                 + "4　导出前请逐条核对脱敏预览。JSONL 文件未加密，建议只保存在本地，用完即删。")
             .setPositiveButton("知道了", null));
     }
 
     private void permission() {
+        openSettings(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+            "请在系统设置搜索「通知使用权」，选择「青叶通知采样」。");
+    }
+
+    private void openSettings(Intent intent, String fallback) {
         try {
-            startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            startActivity(intent);
         } catch (RuntimeException e) {
-            toast("请在系统设置搜索「通知使用权」，选择「青叶通知采样」。");
+            toast(fallback);
         }
+    }
+
+    private void backgroundPanel() {
+        background = new BackgroundPanel();
+        background.open();
+    }
+
+    private final class BackgroundPanel {
+        final TextView connection = label("", 15, t.tintInk, true);
+        final TextView times = label("", 13, t.ink, false);
+        final TextView power = label("", 14, t.ink, false);
+        final TextView note = label("", 13, t.sub, false);
+        final Switch showStatus = new Switch(SamplerActivity.this);
+        final SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
+        boolean binding;
+
+        void open() {
+            SamplerActivity app = SamplerActivity.this;
+            LinearLayout pane = box(false);
+            pane.setPadding(dp(20), dp(8), dp(20), dp(4));
+            LinearLayout top = box(true);
+            stretch(top, connection);
+            top.addView(action("立即检查", t.tintInk, t.tint, () -> {
+                SamplerHealth.check(app);
+                refresh();
+                toast(!store.allowed() ? "请先授权通知访问" : !store.enabled() ? "采集已暂停" :
+                    SamplerListener.connected() ? "系统已连接" : "正在等待系统连接");
+            }));
+            pane.addView(top);
+            gap(pane, 8);
+            times.setLineSpacing(dp(5), 1);
+            pane.addView(times);
+            gap(pane, 8);
+            pane.addView(label("采集时计划每 " + Recovery.PERIOD / 60_000 + " 分钟检查一次，系统可能延后执行。申请重连后仍需等待系统连接。", 13, t.sub, false));
+
+            LinearLayout row = box(true);
+            showStatus.setText("状态通知");
+            showStatus.setTextColor(t.ink);
+            showStatus.setTextSize(15);
+            showStatus.setSwitchPadding(dp(6));
+            showStatus.setMinimumHeight(dp(48));
+            showStatus.setOnCheckedChangeListener((v, checked) -> {
+                if (!binding) toggleStatus(checked);
+            });
+            stretch(row, showStatus);
+            row.addView(action("通知设置", t.tintInk, 0, () ->
+                openSettings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()), "请在系统设置中查找本应用的通知设置。")));
+            pane.addView(row);
+            pane.addView(note);
+            gap(pane, 16);
+            pane.addView(label("系统省电设置", 15, t.ink, true));
+            gap(pane, 6);
+            pane.addView(power);
+            gap(pane, 8);
+            row = box(true);
+            stretch(row, action("应用详情", t.tintInk, t.tint, () ->
+                openSettings(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())), "请在系统应用管理中选择「青叶通知采样」。")));
+            gap(row, 8);
+            stretch(row, action("电池优化", t.tintInk, t.tint, () ->
+                openSettings(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                    "请在系统设置中搜索「电池优化」。")));
+            pane.addView(row);
+            gap(pane, 8);
+            pane.addView(label("若一键清理后经常漏采，可按机型允许后台运行和自启动，或在最近任务中锁定本工具。放宽限制可能增加耗电。\n\n"
+                + "请勿「强行停止」。若已强行停止，请重新打开本工具。断开期间已消失的通知无法补采。", 13, t.sub, false));
+            ScrollView scroll = new ScrollView(app);
+            scroll.addView(pane);
+            refresh();
+            show(new AlertDialog.Builder(app).setTitle("后台运行").setView(scroll)
+                .setOnDismissListener(d -> background = null).setPositiveButton("完成", null));
+        }
+
+        String last(String key) {
+            long value = SamplerHealth.last(SamplerActivity.this, key);
+            return value > 0 ? stamp.format(new Date(value)) : "暂无记录";
+        }
+
+        void timeline(boolean access, boolean active, boolean ready) {
+            connection.setText(!access ? "未授权通知访问" : (ready ? "系统已连接" : "系统未连接")
+                + (active ? "" : "\n采集已暂停"));
+            connection.setTextColor(ready ? t.tintInk : t.warn);
+            times.setText("最近连接　" + last("connected") + "\n最近断开　" + last("disconnected")
+                + "\n成功接收　" + last("received") + "\n最近检查　" + last("checked")
+                + "\n申请重连　" + last("requested")
+                + "\n定时检查　" + (SamplerHealth.scheduled(SamplerActivity.this) ? "已安排" : "未安排"));
+        }
+
+        void refresh() {
+            boolean access = store.allowed();
+            timeline(access, store.enabled(), access && SamplerListener.connected());
+            String restriction = "无法读取", optimization = "无法读取";
+            try {
+                restriction = getSystemService(ActivityManager.class).isBackgroundRestricted() ? "已开启" : "未开启";
+            } catch (RuntimeException unavailable) {}
+            try {
+                optimization = getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())
+                    ? "已豁免" : "未豁免";
+            } catch (RuntimeException unavailable) {}
+            power.setText("后台限制　" + restriction + "\n电池优化　" + optimization);
+            refreshStatus();
+        }
+
+        void refreshStatus() {
+            boolean enabled = SamplerStatus.enabled(SamplerActivity.this);
+            binding = true;
+            showStatus.setChecked(enabled);
+            binding = false;
+            boolean blocked = enabled && !SamplerStatus.available(SamplerActivity.this);
+            note.setTextColor(blocked ? t.warn : t.sub);
+            note.setText(blocked ? "系统未允许显示。请在「通知设置」中检查应用通知和「采集状态」频道。采集不受影响。"
+                : "采集时可显示最近检查到的连接状态，可能延迟。通知不含样本内容，关闭不影响采集。");
+        }
+    }
+
+    private void toggleStatus(boolean enable) {
+        if (enable && Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            background.refreshStatus();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, STATUS_PERMISSION);
+            return;
+        }
+        SamplerStatus.setEnabled(this, enable);
+        background.refreshStatus();
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        if (request != STATUS_PERMISSION) return;
+        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
+            SamplerStatus.setEnabled(this, true);
+        } else {
+            toast("状态通知未开启，不影响采集。可在「通知设置」中允许通知。");
+        }
+        if (background != null) background.refreshStatus();
     }
 
     private void toggle() {
@@ -344,7 +511,8 @@ public final class SamplerActivity extends Activity {
         }
         if (!store.allowed()) { permission(); return; }
         confirm("开始采集所有应用的通知？",
-            "会在后台保存系统交付的通知，包括聊天、短信通知和支付内容。识别到验证码或口令时只留元数据，自动识别可能遗漏隐私。\n\n"
+            "会在后台保存系统交付的通知，包括聊天、短信通知和支付内容。采集期间会定时检查连接，断开或手机重启后尝试重连，并自动补采仍在通知栏的漏接通知。\n\n"
+            + "识别到验证码或口令时只留元数据，自动识别可能遗漏隐私。"
             + "最近 " + SamplerStore.LIMIT + " 条在本机加密保存，超出后从最早的记录开始移除。仅手动导出时写出脱敏文件。请在采样结束后暂停。",
             "开始采集", () -> {
                 if (store.allowed()) store.setEnabled(true);
@@ -395,13 +563,19 @@ public final class SamplerActivity extends Activity {
         gap(box, 14);
     }
 
+    private String eventName(Sample s, boolean detail) {
+        if ("snapshot".equals(s.event)) return detail ? "手动快照" : "快照";
+        if ("recovered".equals(s.event)) return detail ? "自动补采" : "补采";
+        return detail ? "实时发布或更新" : "实时";
+    }
+
     private void detail(Sample s) {
         LinearLayout content = box(false);
         content.setPadding(dp(22), dp(16), dp(22), dp(6));
         field(content, "来源", s.pkg + "  ·  ID " + s.id + (s.group ? "  ·  分组摘要" : "")
             + (s.ongoing ? "  ·  常驻" : "") + (s.truncated ? "  ·  字段已截短" : ""));
         SimpleDateFormat time = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.CHINA);
-        field(content, s.event.equals("snapshot") ? "通知栏快照" : "发布或更新",
+        field(content, eventName(s, true),
             "发布  " + time.format(new Date(s.posted)) + "\n接收  " + time.format(new Date(s.received)));
         field(content, "账本宽松识别模拟 · 不入账", s.verdict());
         if (!s.hidden && !s.unreadable) {
