@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.9 记账、统计、空间与同步</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.10 记账、统计、空间与同步</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f6f1;color:#1a3c32;font:16px/1.78 "Microsoft YaHei","PingFang SC",sans-serif;margin:0}
 main{max-width:830px;margin:auto;padding:27px 16px 50px}header,section{padding:clamp(18px,5vw,38px);border-radius:23px;margin-bottom:18px;background:white}header{background:#125748;color:#fff}header p{color:#dceee4;font-size:17px}
@@ -10,9 +10,9 @@ code{font-family:Consolas,monospace;overflow-wrap:anywhere;font-size:.92em}small
 a{color:#125748}summary{cursor:pointer;font-weight:650}details{padding:12px 0;border-bottom:1px solid #e2e8e1}details p{margin-top:10px}footer{padding:0 12px;font-size:13px;color:#526961}
 @media print{body{background:white;font-size:11pt}main{padding:0}section,header{padding:10pt;margin:0}header,header p,.tag{background:white;color:#125748}details>*{display:block!important}h2,h3{break-after:avoid}}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border-bottom:1px solid #dfebe3;padding:10px 8px;text-align:left;vertical-align:top}th{background:#eff6ec}td:first-child{min-width:5em}@media(max-width:480px){table{font-size:13px}th,td{padding:8px 4px}} </style></head><body><main>
-<header><div class="tag">青叶账本　/　ANDROID 1.9</div><h1>记账与查看收支</h1><p>在底部「账本」点右下角「记一笔」、右上角导入或导出账单，并核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步、智能分类与外观主题（支持跟随系统、浅色与深色模式，仅保存在本机）。</p></header>
+<header><div class="tag">青叶账本　/　ANDROID 1.10</div><h1>记账与查看收支</h1><p>在底部「账本」点右下角「记一笔」、右上角导入或导出账单，并核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步、智能分类与外观主题（支持跟随系统、浅色与深色模式，仅保存在本机）。</p></header>
 <section><h2>从 GitHub 手动更新</h2>
-<ol><li>首次请用 <code>Qingye-1.9.apk</code> 覆盖安装，保留原应用和账本。以后打开「设置」，滑到底部的「应用更新」，点「检查更新」。</li>
+<ol><li>首次请用 <code>Qingye-1.10.apk</code> 覆盖安装，保留原应用和账本。以后打开「设置」，滑到底部的「应用更新」，点「检查更新」。</li>
 <li>发现新版时，核对版本和更新说明，点「下载更新」。如需停止，点「取消」。应用会先核对安装包的版本、包名和签名。</li>
 <li>首次更新时，按提示点「去设置」，允许青叶账本安装应用，返回后在安卓系统中确认更新。如果已有权限，直接点「安装更新」。</li></ol>
 <aside>仅在你点击后检查或下载。若网络异常，可稍后重试，或打开 <a href="https://github.com/sky8701-1/QingyeLedger/releases">GitHub 发布页</a>。如果尚无正式版安装包，请等待发布。遇到签名不一致时请保留现有应用，不要卸载。</aside></section>
@@ -56,7 +56,12 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <li>进入「设置 → 通知过滤词」。可新增、删除、逐个停用或整体暂停，恢复默认词表会移除自定义词。按标题和正文做文字匹配，英文忽略大小写。宽松模式下，命中过滤词的疑似交易留待核对。付款已明确成功时，红包、链接、可申请退款等附加文字不会单独导致漏记。</li></ol>
 <aside><em>始终隐藏</em>　若标题、正文或读取到的辅助字段含验证码、密码、口令等敏感标记，整条通知内容隐藏，也不创建待核对记录。停用过滤词不会关闭这层保护。请使用虚构内容测试。</aside>
 <h3>如何核对金额和方向</h3>
-<p>到「月度账本 → 待核对」查看通知所属月份。金额明确的微信和支付宝付款或退款依旧先暂记，等待官方账单匹配。人工核对通知另列，确认前不计入收支，也不进入 CSV 或 WebDAV。</p>
+<p>在「账本」选择通知所属月份，点「待核对」。微信和支付宝的暂记付款、退款可以立即确认，也可以等待导入官方账单。</p>
+<ol><li>点开暂记流水，对照支付平台核实时间、金额和方向。点「确认入账」后，这笔流水会从待核对列表移到正式收支，参与统计和同步。如需修改分类或备注，点开已确认的流水，选择「编辑」。</li>
+<li>如果已经用「记一笔」记录了同一笔消费，请核实后点「忽略这条通知」，避免记两次。</li>
+<li>点账本右上角的「导入」，选择微信或支付宝的官方对账文件。预览会列出自动去重笔数。确认导入后，点开「已对账」的流水就能查看官方交易时间、商户和单号。原分类和备注保留。</li></ol>
+<aside><em>自动去重范围</em>　在保留原通知的账本中，同平台、同方向、同金额且交易时间与通知时间相差不超过 3 分钟时，每笔订单只匹配一条通知，优先匹配手动确认的流水。改动日期、金额、方向或切换平台可能解除匹配。短时间内连续同额付款，或通知延迟超过 3 分钟，请再核对商户和合计。普通手工流水和另列的人工核对通知不适用这项自动去重。</aside>
+<p>人工核对通知另列，确认前不计入收支，也不进入 CSV 或 WebDAV。</p>
 <p>点开人工核对通知，核对金额、日期和收支方向。点击「核对入账」后可修改或补填，再保存为正式流水。正式流水会参与同步，默认备注只带来源和可提取的商户，不带通知全文。暂记付款记录可单独忽略。</p>
 <p>若发现前后 3 分钟内有同额流水或其他同额待核对通知，保存前会提示。相同金额和时间不能证明是同一笔。遇到银行和微信重复提醒时，可保留微信暂记，忽略银行消息。误点后，在「设置 → 自动记账 → 恢复已忽略的人工核对通知」找回。之后导入不同来源账单时也要检查合计。</p></section>
 <section><h2>开启银行通知</h2>
@@ -98,7 +103,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <p>两种模式都用 HTTPS 传输，均可预览、去重、逐笔处理冲突和定时同步。先备份真实账本。使用私有目录，请勿分享账本、凭据或口令。</p>
 <aside><em>切换模式时</em>　手机只同步所选文件。已有明文不会自动删除或继续跟随密文更新。切回不加密后，确认同步可能会把手机流水写入明文。若需原程序自动接收更改，请始终使用它实际读写的 JSON，避免选择一次性导出的副本。</aside></section>
 <section><h2>连接手机和服务器</h2>
-<ol><li>覆盖安装 <code>Qingye-1.9.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
+<ol><li>覆盖安装 <code>Qingye-1.10.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
 <li>进入「设置 → 云端同步」，点「配置 WebDAV」。已有 JSON 连接点「修改连接设置」。旧版 <code>.bin</code> 账本的连接和切换选项也在此页。</li></ol>
 <h3>坚果云预设</h3><p>目录预填 <code>https://dav.jianguoyun.com/dav/</code>。填写坚果云账号及<a href="https://help.jianguoyun.com/?p=2064">第三方应用密码</a>。原程序在服务器上运行时，由现有坚果云客户端同步实际账本目录，等待文件上传完成。</p>
 <h3>自定义 WebDAV</h3><p>填入服务器的 HTTPS 目录，例如 <code>https://example.org:8443/dav/</code>，再填 WebDAV 用户名和密码。若服务器直接提供实际账本的 WebDAV 访问，可跳过坚果云，无需青叶服务。原程序应能重新读取外部更新，避免缓存旧数据覆盖文件。</p>
@@ -111,7 +116,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <ul><li><em>原系统与手机新增或编辑</em>　使用原始 ID。双方分别修改分类和备注等不同字段时，自动合并。双方把同一个字段改成不同值时，选择以手机或云端为准。首次没有同步历史，遇到同 ID 内容不同也会询问。</li>
 <li><em>重复流水</em>　原 JSON 和 CSV 里 ID 相同的记录只计一次。云端同一 ID 内容完全相同的重复项经确认后合并。云端同一 ID 内容矛盾时停止，请先核对原文件。</li>
 <li><em>不同 ID</em>　手机新流水和云端同日、同方向、同金额，且平台和商户相同或未标注平台时备注一致，会提示核对。选「同一笔」保留云端记录，隐藏手机对应记录，可在「设置 → 自动记账」恢复。选「两笔都留」保持两笔独立。不同写法可能无法匹配，请核对合计。</li>
-<li><em>微信和支付宝</em>　官方账单按订单生成稳定 ID。未核对的通知只留手机，避免把支付提醒当成正式流水。首次可在「设置 → 自动记账」授权通知访问，之后可在「月度账本」点「导入账单」定期导入官方个人对账文件。手工新建流水和导入的正式收支可写回。</li>
+<li><em>微信和支付宝</em>　未核对的通知不写入同步 JSON。手动确认的流水匹配官方账单后沿用确认时的 ID。只从云端 JSON 恢复正式流水时，原通知不会一起恢复。首次可在「设置 → 自动记账」授权通知访问，之后在「账本」点「导入」定期导入官方个人对账文件。</li>
 <li><em>预算和其他字段</em>　保留原 JSON 中的预算、未知字段和已有记录顺序。新流水追加在后，写入时可能重排缩进或数字格式。手机仅编辑流水。</li>
 <li><em>删除</em>　不自动传播删除。曾同步过、现在云端缺失的记录留在手机，不自动补写。更换目录、账号、路径、加密模式或断开会清除同步历史和本机同步快照，下次按首次连接处理。请先导出备份。</li></ul></section>
 <section><h2>遇到异常怎么办</h2>
@@ -119,7 +124,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <p>文件限 UTF-8 JSON，根对象包含 entries 数组，最多 2 万笔、16 MiB。找不到已有明文、已关联的密文丢失、口令错误或格式异常时会停止。上传前复读，按版本有条件写入，写后回读比对。若连接中断或校验失败，请先核对远端文件，再手动预览。</p>
 <p>「设置 → 云端同步 → 同步前备份」可另存最近变动前的 JSON 或手机流水 CSV。手机内的快照加密保存，导出文件均为明文。后续变动会替换快照。请保留独立备份。</p>
 <aside>服务器若忽略条件写入，或其他程序尚有未上传的离线改动，仍可能发生覆盖或产生冲突副本。请暂停写入，备份并核对各个版本，再恢复定时同步。</aside></section>
-<section><h2>电脑只读核对</h2><p>用 Java 8 或更高版本运行 <code>Qingye-Reader-1.7.jar</code>，选择「WebDAV 账本」，填写与手机相同的目录、文件路径以及加密选项。也能打开本机 JSON、CSV、.json.enc 和旧版 .bin 文件。工具只读云端，导出的 CSV 为明文。无需在服务器上运行。</p>
+<section><h2>电脑只读核对</h2><p>用 Java 8 或更高版本运行 <code>Qingye-Reader-1.10.jar</code>，选择「WebDAV 账本」，填写与手机相同的目录、文件路径以及加密选项。也能打开本机 JSON、CSV、.json.enc 和旧版 .bin 文件。工具只读云端，导出的 CSV 为明文。无需在服务器上运行。含有手动确认记录的 .bin 文件请用新版工具导出，以免旧版重复列出已匹配的流水。</p>
 <small>安装包 SHA-256<br><code>APK_DIGEST</code></small></section>
-<footer>青叶账本 1.9　·　连接真实服务器后，请先进行一次往返核对。</footer></main></body></html>
+<footer>青叶账本 1.10　·　连接真实服务器后，请先进行一次往返核对。</footer></main></body></html>
 

@@ -88,16 +88,124 @@ final class Book {
         }
     }
     final TreeMap<String,Row> rows=new TreeMap<>();
+    // A confirmed payment is an editable local row. Its UUID links it to the original
+    // notice even after changing a memo, syncing JSON or reopening a V1/V2 book.
+    final Map<String,Row> confirmedNotices=new HashMap<>(), matchedOrders=new HashMap<>();
+    final Set<String> covered=new HashSet<>();
+
+    private static long dayStart(long time){
+        return Instant.ofEpochSecond(time).atZone(ZONE).toLocalDate().atStartOfDay(ZONE).toEpochSecond();
+    }
+    Row confirmation(Row shown,String category)throws IOException{
+        Row n=rows.get(shown.id);
+        if(n==null||!n.notice||!n.same(shown)||!visible().contains(n))
+            throw new IOException("这条通知已处理或已匹配账单，请刷新后查看");
+        String uuid=n.externalId();
+        String memo="["+n.platform+"] "+n.party;
+        String cat=n.refund?"退款":category.isEmpty()||category.equals("通知识别")?"其他":category;
+        Row r=new Row(hash("history|"+uuid),n.platform,dayStart(n.time),n.fen,n.refund,false,"",memo,cat,"手动确认","",System.currentTimeMillis());
+        r.localId=uuid;
+        r.createdMs=n.edit/1000==n.time?n.edit:n.time*1000;
+        return r;
+    }
+
+    // Pool by platform, direction and exact cents. Consume a specific order, not just
+    // a timestamp, so simultaneous purchases with different order numbers stay separate.
+    private static final int WINDOW_SECONDS=180;
+    private static final class Orders {
+        final Map<String,TreeMap<Long,Deque<Row>>> groups=new HashMap<>();
+        void add(Row order){
+            groups.computeIfAbsent(order.group(),k->new TreeMap<>())
+                .computeIfAbsent(order.time,k->new ArrayDeque<>()).add(order);
+        }
+        Row take(Row n,boolean chronological){
+            TreeMap<Long,Deque<Row>> times=groups.get(n.group());
+            if(times==null||times.isEmpty())return null;
+            Long t;
+            if(chronological){
+                // Earliest feasible order leaves later orders for overlapping windows.
+                t=times.ceilingKey(n.time-WINDOW_SECONDS);
+            }else{
+                Long lo=times.floorKey(n.time),hi=times.ceilingKey(n.time);
+                t=lo==null?hi:hi==null||n.time-lo<=hi-n.time?lo:hi;
+            }
+            if(t==null||Math.abs(t-n.time)>WINDOW_SECONDS)return null;
+            Deque<Row> bucket=times.get(t);
+            Row order=bucket.removeFirst();
+            if(bucket.isEmpty())times.remove(t);
+            return order;
+        }
+    }
+
     // A server edit can add a local representation of an official row. Retain the original for matching.
     void linkImportedRows(){
-        for(Row r:rows.values())if(!r.notice&&!r.local()&&rows.containsKey(hash("history|"+r.externalId())))r.hidden=true;
+        confirmedNotices.clear();matchedOrders.clear();covered.clear();
+        List<Row> confirmations=new ArrayList<>();
+        for(Row r:rows.values()){
+            if(r.local())continue;
+            Row local=rows.get(hash("history|"+r.externalId()));
+            if(r.notice){
+                if(local!=null){
+                    covered.add(r.id);
+                    confirmedNotices.put(local.id,r);
+                    // Editing the memo may remove the platform prefix. Only an explicit
+                    // switch to a different platform invalidates that part of the match.
+                    if(!local.hidden&&!local.income&&local.refund==r.refund&&local.fen==r.fen&&
+                        local.time==dayStart(r.time)&&(local.platform.equals(OTHER)||local.platform.equals(r.platform)))
+                        confirmations.add(local);
+                }
+            }else{
+                if(local!=null)r.hidden=true;
+            }
+        }
+        if(confirmations.isEmpty())return;
+        Orders orders=new Orders();
+        for(Row r:rows.values())if(!r.local()&&!r.notice&&!r.hidden)orders.add(r);
+        confirmations.sort(Comparator.comparingLong(r->confirmedNotices.get(r.id).time));
+        for(Row local:confirmations){
+            Row order=orders.take(confirmedNotices.get(local.id),true);
+            if(order!=null)matchedOrders.put(local.id,order);
+        }
+        // Prefer a closer unused order without reducing the number of matched payments.
+        Collections.reverse(confirmations);
+        for(Row local:confirmations){
+            Row previous=matchedOrders.get(local.id);
+            if(previous==null)continue;
+            orders.add(previous);
+            Row nearest=orders.take(confirmedNotices.get(local.id),false);
+            matchedOrders.put(local.id,nearest);
+            covered.add(nearest.id);
+        }
     }
+    long ledgerTime(Row r){
+        Row n=confirmedNotices.get(r.id);
+        return n!=null&&n.time>=r.time&&n.time-r.time<86400?n.time:r.time;
+    }
+    String displayTime(Row r){
+        Row n=confirmedNotices.get(r.id);
+        return n!=null&&ledgerTime(r)==n.time?stamp(n.time):r.displayTime();
+    }
+    String title(Row r){
+        Row n=confirmedNotices.get(r.id);
+        if(n!=null&&r.detail.equals("["+n.platform+"]"))return matchedOrders.getOrDefault(r.id,n).title();
+        return r.title();
+    }
+    String source(Row r){
+        if(matchedOrders.containsKey(r.id))return "手动确认 · 已匹配官方账单";
+        return confirmedNotices.containsKey(r.id)?"手动确认":r.source();
+    }
+    // New, updated, repeated, and newly matched to a manual confirmation.
     int[] add(Collection<Row> list) throws IOException{
         int added=0,changed=0,repeat=0;
+        int previousMatches=matchedOrders.size(),newOrders=0;
         for(Row v:list){
             Row old=rows.get(v.id);
             if(old!=null&&!old.notice&&!old.local()&&old.hidden)v.hidden=true;
-            if(old==null){if(rows.size()>=MAX)throw new IOException("已达 5 万条上限");rows.put(v.id,v);added++;}
+            if(old==null){
+                if(rows.size()>=MAX)throw new IOException("已达 5 万条上限");
+                rows.put(v.id,v);added++;
+                if(!v.notice&&!v.local())newOrders++;
+            }
             else if(v.notice||old.same(v)){
                 // CSV stores seconds while JSON preserves milliseconds. Retain the richer timestamp.
                 if(old.local()&&old.createdMs!=v.createdMs&&v.createdMs%1000!=0){
@@ -108,7 +216,8 @@ final class Book {
             else {v.edit=Math.max(old.edit+1,v.edit);rows.put(v.id,v);changed++;}
         }
         linkImportedRows();
-        return new int[]{added,changed,repeat};
+        int matched=Math.min(newOrders,Math.max(0,matchedOrders.size()-previousMatches));
+        return new int[]{added-matched,changed,repeat,matched};
     }
     void merge(Book remote)throws IOException{
         for(Row r:remote.rows.values()){
@@ -149,24 +258,12 @@ final class Book {
     /** Each official row can consume at most one near-time provisional notice. */
     List<Row> visible(){
         List<Row> all=new ArrayList<>(rows.values()),out=new ArrayList<>();
-        all.sort(Comparator.comparingLong((Row a)->a.time).reversed().thenComparing(a->a.id));
-        Map<String,TreeMap<Long,Integer>> pool=new HashMap<>();
-        for(Row a:all)if(!a.notice&&!a.local())
-            pool.computeIfAbsent(a.group(),k->new TreeMap<>()).merge(a.time,1,Integer::sum);
+        all.sort(Comparator.comparingLong(this::ledgerTime).reversed().thenComparing(a->a.id));
+        Orders pool=new Orders();
+        for(Row a:all)if(!a.notice&&!a.local()&&!covered.contains(a.id))pool.add(a);
         for(Row a:all){
-            if(a.hidden)continue;
-            if(a.notice){
-                TreeMap<Long,Integer> times=pool.get(a.group());
-                if(times!=null&&!times.isEmpty()){
-                    Long lo=times.floorKey(a.time),hi=times.ceilingKey(a.time);
-                    long t=(lo==null?hi:(hi==null||a.time-lo<=hi-a.time?lo:hi));
-                    if(Math.abs(t-a.time)<=180){
-                        int count=times.get(t);
-                        if(count==1)times.remove(t);else times.put(t,count-1);
-                        continue;
-                    }
-                }
-            }
+            if(a.hidden||covered.contains(a.id))continue;
+            if(a.notice&&pool.take(a,false)!=null)continue;
             out.add(a);
         }
         return out;
@@ -179,9 +276,10 @@ final class Book {
         Writer w=new BufferedWriter(new OutputStreamWriter(stream,StandardCharsets.UTF_8));
         w.write("\ufeff交易时间,平台,方向,金额(元),交易对方,商品,类别,交易状态,交易单号,来源,原始ID,备注,创建时间,原始类型\r\n");
         for(Row r:visible()){
-            w.write(r.displayTime()+","+r.platform+","+r.direction()+","+money(r.fen)+","+
-                csvCell(r.party)+","+csvCell(r.local()?"":r.detail)+","+csvCell(r.category)+","+csvCell(r.state)+","+
-                csvCell(r.order)+","+r.source()+","+csvCell(r.localId)+","+csvCell(r.local()?r.detail:"")+","+
+            Row original=matchedOrders.getOrDefault(r.id,r);
+            w.write(displayTime(r)+","+r.platform+","+r.direction()+","+money(r.fen)+","+
+                csvCell(original.party)+","+csvCell(original.local()?"":original.detail)+","+csvCell(r.category)+","+csvCell(original.state)+","+
+                csvCell(original.order)+","+source(r)+","+csvCell(r.localId)+","+csvCell(r.local()?r.detail:"")+","+
                 csvCell(r.creationTime())+","+(r.local()?(r.refund||r.income?"收入":"支出"):"")+"\r\n");
         }
         w.flush();

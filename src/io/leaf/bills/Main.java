@@ -556,7 +556,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             int shown = 0;
             for (Book.Row r : monthRows) {
                 if (++shown > limit) break;
-                String stamp = Book.stamp(r.time);
+                String stamp = Book.stamp(book.ledgerTime(r));
                 String isoDay = stamp.substring(0, 10);
                 if (!day.equals(isoDay)) {
                     day = isoDay;
@@ -599,13 +599,17 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
                 LinearLayout desc = box(false);
                 weight(row, desc);
-                TextView mainTxt = label(r.title(), 15, t.ink, true);
+                TextView mainTxt = label(book.title(r), 15, t.ink, true);
                 mainTxt.setMaxLines(1);
                 mainTxt.setEllipsize(TextUtils.TruncateAt.END);
                 fill(desc, mainTxt);
 
                 String cat = settings.categories.resolver().apply(r);
                 String source = r.local() ? "本地 · " + r.direction() : stamp.substring(11, 16) + "  " + (r.notice ? "待核对" : "正式");
+                if (book.confirmedNotices.containsKey(r.id)) {
+                    String clock = book.ledgerTime(r) == book.confirmedNotices.get(r.id).time ? stamp.substring(11, 16) + "  " : "";
+                    source = clock + (book.matchedOrders.containsKey(r.id) ? "已对账" : "已确认");
+                }
                 gap(desc, 4);
                 LinearLayout subRow = box(true);
                 View dot = new View(this);
@@ -670,7 +674,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         fill(header, amt);
 
         gap(header, 6);
-        TextView merchant = label(r.title(), 15, t.ink, true);
+        TextView merchant = label(book.title(r), 15, t.ink, true);
         merchant.setGravity(Gravity.CENTER);
         merchant.setMaxLines(2);
         merchant.setEllipsize(TextUtils.TruncateAt.END);
@@ -682,23 +686,40 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         pad(infoBox, 2, 2, 2, 2);
         fill(body, infoBox);
 
-        Ui.kvRow(this, infoBox, "来源", r.source(), t.ink, false);
-        Ui.kvRow(this, infoBox, "时间", r.displayTime(), t.ink, false);
-        Ui.kvRow(this, infoBox, "状态", r.state, r.notice ? t.warn : t.ink, r.notice);
+        Book.Row order = book.matchedOrders.get(r.id);
+        Ui.kvRow(this, infoBox, "来源", book.source(r), t.ink, false);
+        Ui.kvRow(this, infoBox, "时间", book.displayTime(r), t.ink, false);
+        String status = order != null ? order.state : book.confirmedNotices.containsKey(r.id) ? "已确认" : r.state;
+        Ui.kvRow(this, infoBox, "状态", status, r.notice ? t.warn : t.ink, r.notice);
         Ui.kvRow(this, infoBox, "分类", cat + (inferred ? " · 智能分类" : ""), inferred ? t.primary : t.ink, true);
         if (inferred && !r.category.isEmpty()) Ui.kvRow(this, infoBox, "原分类", r.category, t.sub, false);
         if (!r.detail.isEmpty()) Ui.kvRow(this, infoBox, "备注", r.detail, t.ink, false);
-        if (!r.order.isEmpty()) Ui.kvRow(this, infoBox, "交易单号", r.order, t.sub, false);
+        if (order != null) {
+            Ui.kvRow(this, infoBox, "账单时间", order.displayTime(), t.ink, false);
+            if (!order.party.isEmpty()) Ui.kvRow(this, infoBox, "交易对方", order.party, t.ink, false);
+            if (!order.detail.isEmpty()) Ui.kvRow(this, infoBox, "商品", order.detail, t.sub, false);
+        }
+        String number = order == null ? r.order : order.order;
+        if (!number.isEmpty()) Ui.kvRow(this, infoBox, "交易单号", number, t.sub, false);
         if (r.local()) {
             Ui.kvRow(this, infoBox, "原始 ID", r.localId, t.sub, false);
             if (r.createdMs > 0) Ui.kvRow(this, infoBox, "创建于", r.creationTime(), t.sub, false);
         }
 
         AlertDialog.Builder b = Ui.dialogBuilder(this).setView(wrap).setPositiveButton("关闭", null);
-        if (r.notice) b.setNegativeButton("忽略这条通知", (a, i) -> hide(r, false));
-        else if (r.local()) b.setNegativeButton("编辑", (a, i) -> edit(r));
-        if (!r.refund && categories.enabled() && !categories.failed && Categories.generic(r.category)) {
-            String key = Categories.key(r.party, r.detail, r.income);
+        if (r.notice) {
+            hint(body, "确认后计入" + r.direction() + "并参与同步。以后导入同平台账单，方向和金额相同、时间相差不超过 3 分钟时自动去重。");
+            b.setNegativeButton("取消", null)
+                .setNeutralButton("忽略这条通知", (a, i) -> hide(r, false))
+                .setPositiveButton("确认入账", (a, i) -> run(Vault.IO, "确认入账", () -> {
+                    Vault.confirmNotice(app, r, cat);
+                    runOnUiThread(() -> showMonth(YearMonth.parse(Book.stamp(r.time).substring(0, 7))));
+                    return "已确认" + r.direction() + " ¥" + Book.money(r.fen);
+                }));
+        } else if (r.local()) b.setNegativeButton("编辑", (a, i) -> edit(r));
+        boolean suggest = !r.refund && categories.enabled() && !categories.failed && Categories.generic(r.category);
+        String key = suggest ? Categories.key(r.party, r.detail, r.income) : "";
+        if (suggest && !r.notice) {
             if (categories.ai.eligible(r)) b.setNeutralButton("分类建议", (d, i) ->
                 Ui.showDialog(this, Ui.dialogBuilder(this).setTitle("分类建议").setItems(
                     new String[]{"AI 推荐", "手动记住分类"}, (dialog, index) -> {
@@ -706,7 +727,14 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                     })));
             else if (!key.isEmpty()) b.setNeutralButton("记住分类", (a, i) -> categories.edit(key, cat));
         }
-        Ui.showDialog(this, b);
+        AlertDialog details = Ui.showDialog(this, b);
+        if (r.notice && !key.isEmpty()) {
+            gap(body, 8);
+            fill(body, Ui.btnTonal(this, "记住分类", () -> {
+                details.dismiss();
+                categories.edit(key, cat);
+            }));
+        }
     }
 
     void edit(Book.Row prev) { edit(prev, null); }
@@ -763,6 +791,9 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
         CategoryEditor categoryEditor = new CategoryEditor(this, p, kind, note, category, prev,
             idx -> directionWarn.setVisibility(idx < 0 ? View.VISIBLE : View.GONE));
         hint(p, "退款单列。备注开头的 [微信] 或 [支付宝] 会标记平台。");
+        if (prev != null && book.confirmedNotices.containsKey(prev.id)) {
+            hint(p, "修改金额、日期、方向或切换支付平台会影响自动去重。已匹配的官方流水可能重新单列。");
+        }
 
         AlertDialog dlg = Ui.showDialog(this, Ui.dialogBuilder(this)
             .setTitle(candidate != null ? "核对入账" : prev == null ? "记一笔" : "编辑流水")
@@ -1006,10 +1037,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                     }
                 }
                 Bills bill = Bills.read(tmp, secret);
-                Book test = Vault.load(app);
-                int overlap = bill.overlaps(test);
-                int[] counts = test.add(bill.lines);
-                runOnUiThread(() -> { if (alive()) preview(bill, counts, overlap); });
+                Bills.Preview result = bill.preview(Vault.load(app));
+                runOnUiThread(() -> { if (alive()) preview(bill, result.counts, result.overlaps); });
                 return null;
             } finally {
                 Arrays.fill(secret, '\0');
@@ -1032,6 +1061,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             + "\n\n支出 " + (b.lines.size() - refunds - incomes) + " 笔"
             + (b.history ? "   收入 " + incomes + " 笔" : "") + "   退款 " + refunds + " 笔"
             + "\n预计新增 " + counts[0] + "    更新 " + counts[1] + "    重复 " + counts[2]
+            + (counts[3] == 0 ? "" : "\n自动去重 " + counts[3] + " 笔，保留手动确认的流水和分类。")
             + (b.history ? "\n\n按原 ID 去重。分类为退款的收入单列。" : "\n\n其他收支 " + b.other + " 笔，已关闭或未完成 " + b.closed + " 笔")
             + "\n格式异常 " + b.bad + " 笔" + (b.bad > 0 ? "，建议先核对原文件。" : "")
             + (b.budgets ? "\n只导入流水，预算设置不导入。" : "")
@@ -1041,7 +1071,8 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
             .setNegativeButton("取消", null)
             .setPositiveButton(overlap > 0 ? "仍然导入" : "确认导入", (a, i) -> run(Vault.IO, "正在合并", () -> {
                 int[] v = Vault.add(app, b.lines);
-                String note = b.platform + " · 新增 " + v[0] + "，更新 " + v[1] + "，重复 " + v[2] + "，异常 " + b.bad;
+                String note = b.platform + " · 新增 " + v[0] + "，更新 " + v[1] + "，重复 " + v[2]
+                    + (v[3] == 0 ? "" : "，自动去重 " + v[3]) + "，异常 " + b.bad;
                 prefs.edit().putString("import", Book.stamp(Book.now()).substring(0, 16) + "\n" + note).apply();
                 runOnUiThread(() -> showMonth(dest));
                 return note;

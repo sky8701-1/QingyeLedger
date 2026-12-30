@@ -160,14 +160,22 @@ final class Bills {
         if(row.notice||row.income||Book.OTHER.equals(row.platform))return null;
         return row.group()+"|"+Book.stamp(row.time).substring(0,10);
     }
-    int overlaps(Book existing){
+    static final class Preview {
+        final int[] counts;
+        final int overlaps;
+        Preview(int[] counts,int overlaps){this.counts=counts;this.overlaps=overlaps;}
+    }
+    // Apply the real merge to a disposable copy, so warnings and totals agree.
+    Preview preview(Book existing)throws IOException{
         Set<String> known=new HashSet<>();
         for(Book.Row r:existing.rows.values())if(r.local()!=history){
             String k=overlapKey(r);if(k!=null)known.add(k);
         }
-        int count=0;
-        for(Book.Row r:lines)if(!existing.rows.containsKey(r.id)&&known.contains(overlapKey(r)))count++;
-        return count;
+        Set<String> possible=new HashSet<>();
+        for(Book.Row r:lines)if(!existing.rows.containsKey(r.id)&&known.contains(overlapKey(r)))possible.add(r.id);
+        int[] counts=existing.add(lines);
+        possible.removeAll(existing.covered);
+        return new Preview(counts,possible.size());
     }
     static final Pattern DATE=Pattern.compile("^(\\d{4})[-/年.](\\d{1,2})[-/月.](\\d{1,2})日?[ T]+(\\d{1,2}):(\\d{1,2})(?::(\\d{1,2}))?(?:\\.\\d+)?$");
     static long parseTime(String s){

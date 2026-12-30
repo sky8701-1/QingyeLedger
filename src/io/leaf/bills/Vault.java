@@ -82,6 +82,11 @@ final class Vault {
         Book b=load(c);
         return update(c,b,rows);
     }
+    static synchronized void confirmNotice(Context c,Book.Row notice,String category)throws Exception{
+        Book b=load(c);
+        Book.Row confirmed=b.confirmation(notice,category);
+        update(c,b,Collections.singleton(confirmed));
+    }
     private static int[] update(Context c,Book b,Collection<Book.Row> rows)throws Exception{
         SharedPreferences p=pending(c);SharedPreferences.Editor delta=p.edit();boolean marked=false;
         for(Book.Row r:rows)if(r.local()&&!p.contains(r.id)){
@@ -90,7 +95,7 @@ final class Vault {
         }
         int[] count=b.add(rows);
         if(marked&&!delta.commit())throw new IOException("无法保存本次编辑状态，请检查本机空间");
-        if(count[0]+count[1]>0||count[2]>0&&rows.stream().anyMatch(Book.Row::local))save(c,DATA,b.encode());
+        if(count[0]+count[1]+count[3]>0||count[2]>0&&rows.stream().anyMatch(Book.Row::local))save(c,DATA,b.encode());
         return count;
     }
     static synchronized void hide(Context c,String id,boolean hidden)throws Exception{

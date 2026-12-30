@@ -377,7 +377,7 @@ final class StatsPage {
 
             LinearLayout desc = a.box(false);
             a.weight(line, desc);
-            a.fill(desc, single(r.title(), 15));
+            a.fill(desc, single(a.book.title(r), 15));
             a.gap(desc, 2);
             TextView dt = a.label(Book.stamp(r.time).substring(5, 10), 12, a.t.sub, false);
             dt.setFontFeatureSettings("tnum");
@@ -404,7 +404,7 @@ final class StatsPage {
                 a.pad(row, 20, 11, 20, 11);
                 LinearLayout desc = a.box(false);
                 a.weight(row, desc);
-                a.fill(desc, single(r.title(), 14));
+                a.fill(desc, single(a.book.title(r), 14));
                 a.gap(desc, 2);
                 TextView dt = a.label(Book.stamp(r.time).substring(0, 10), 12, a.t.sub, false);
                 dt.setFontFeatureSettings("tnum");

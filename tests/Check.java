@@ -73,6 +73,8 @@ public class Check {
         failure(()->Bills.read(za,"123450".toCharArray()),"wrong ZIP password");
         File wx=xlsx(dir);
         Bills we=Bills.read(wx,new char[0]);
+        testConfirmedNotice(we);
+        testConfirmedAlipay(ali);
         ok(we.lines.size()==2&&we.platform.equals(Book.WX)&&we.lines.get(1).refund&&we.lines.get(0).fen==1250,"WeChat XLSX shared, inline, sparse and date cells");
         ok(Book.stamp(we.lines.get(1).time).endsWith("12:00:00"),"Excel serial date");
         ok(Bills.read(zip(dir,wx,EncryptionMethod.ZIP_STANDARD),"001234".toCharArray()).lines.size()==2,"standard ZIP around XLSX");
@@ -140,6 +142,113 @@ public class Check {
         System.out.println("TOTAL PASS "+tests);
     }
 
+    static void testConfirmedNotice(Bills we)throws Exception{
+        long time=Bills.parseTime("2026-11-30 23:59:55")*1000+123;
+        Book.Row notice=Book.notification(Book.WECHAT,"微信支付","支付成功 12.50元，商户：星河超市","sample",time);
+        Book b=new Book();
+        b.add(Collections.singleton(notice));
+        b=Book.decode(b.encode());
+        Book.Row confirmed=b.confirmation(notice,"日用");
+        ok(confirmed.local()&&confirmed.createdMs==time&&confirmed.detail.equals("[微信] 星河超市")&&
+            confirmed.direction().equals("支出")&&confirmed.fen==1250,"confirm legacy notice with original precision and merchant");
+        b.add(Collections.singleton(confirmed));
+        ok(b.visible().size()==1&&!b.visible().get(0).notice,"confirmed WeChat payment replaces its pending notice");
+        Book saved=Book.decode(b.encode());
+        failure(()->saved.confirmation(notice,"日用"),"repeated confirmation refused after restart");
+        saved.add(Collections.singleton(notice));
+        Direct.Plan sent=Direct.plan(saved,DirectCheck.data(),new Direct.State("test"),null);
+        ok(sent.outgoing==1&&sent.notices==0,"only confirmed row enters JSON");
+        Book after=Book.decode(sent.encoded);
+        ok(we.preview(Book.decode(sent.encoded)).overlaps==0,"preview excludes confirmed payment from date-only overlap warnings");
+        int[] added=after.add(we.lines);
+        ok(added[0]==1&&added[3]==1,"matched order excluded from new imports while refund remains separate");
+        Stats totals=Stats.calculate(after.visible(),YearMonth.of(2026,11),false,r->r.category);
+        ok(totals.expense==1250,"official import does not charge the confirmed WeChat payment again");
+        Book again=Book.decode(after.encode());
+        ok(again.add(we.lines)[2]==2&&again.visible().size()==2,"reopening and reimporting orders is idempotent");
+        Direct.Plan next=Direct.plan(again,sent.output,sent.next,null);
+        ok(next.issues.isEmpty()&&next.outgoing==1&&new Direct.Document(next.output).items.size()==2&&
+            new Direct.Document(next.output).items.containsKey(confirmed.localId),"confirmed payment keeps sync ID when order arrives");
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        again.export(out);
+        String csv=out.toString("UTF-8");
+        ok(csv.split("\r\n").length==3&&csv.contains("420000000000000123456789")&&csv.contains("日用")&&
+            csv.contains("2026-11-30 23:59:55,"),"export shows official order once with confirmed category and time");
+        Bills edit=new Bills();
+        edit.local(confirmed.localId,"2026-11-30","支出","食品","买菜","12.50",Long.toString(time));
+        Book edited=Book.decode(sent.encoded);
+        edited.add(edit.lines);
+        edited.add(we.lines);
+        Direct.Plan update=Direct.plan(edited,sent.output,sent.next,null);
+        Book.Row synced=new Direct.Document(update.output).rows.get(confirmed.localId);
+        ok(update.issues.isEmpty()&&update.book.visible().size()==2&&synced.detail.equals("买菜")&&
+            synced.category.equals("食品")&&synced.createdMs==time,"manual memo and category survive later statement and sync");
+        Bills moved=new Bills();
+        moved.local(confirmed.localId,"2026-11-29","支出","食品","买菜","12.50",Long.toString(time));
+        Book differentDay=Book.decode(sent.encoded);
+        differentDay.add(moved.lines);
+        differentDay.add(we.lines);
+        ok(differentDay.visible().size()==3,"a manually changed posting date cannot silently consume an unrelated order");
+        Bills differentPlatform=new Bills();
+        differentPlatform.local(confirmed.localId,"2026-11-30","支出","食品","[支付宝] 买菜","12.50",Long.toString(time));
+        Book corrected=Book.decode(sent.encoded);
+        corrected.add(differentPlatform.lines);
+        corrected.add(we.lines);
+        ok(corrected.visible().size()==3,"explicit platform correction prevents a cross-platform merge");
+    }
+
+    static void testConfirmedAlipay(Bills ali)throws Exception{
+        long time=Bills.parseTime("2026-12-01 13:22:14")*1000;
+        Book.Row one=Book.notification(Book.ALIPAY,"支付宝","已付款 12.50元","a",time+180000);
+        Book.Row two=Book.notification(Book.ALIPAY,"支付宝","已付款 12.50元","b",time+20000);
+        Book.Row refund=Book.notification(Book.ALIPAY,"支付宝","退款到账 2.50元","rf",time+468000);
+        Book b=new Book();
+        b.add(Arrays.asList(one,two,refund));
+        Book.Row first=b.confirmation(one,"其他"),back=b.confirmation(refund,"餐饮");
+        b.add(Arrays.asList(first,back));
+        ok(b.title(first).equals("支付宝付款"),"merchant-free confirmation remains recognizable");
+        Stats before=Stats.calculate(b.visible(),YearMonth.of(2026,12),false,r->r.category);
+        ok(before.expense==1250&&before.refund==250&&before.income==0&&back.category.equals("退款"),
+            "Alipay confirmation counts payments and refunds immediately");
+        b.add(Arrays.asList(ali.lines.get(0),ali.lines.get(2)));
+        ok(b.title(first).equals("甲,乙店"),"missing merchant filled from the linked official order");
+        ok(b.visible().size()==3&&b.visible().contains(two)&&b.matchedOrders.size()==2,
+            "inclusive three minutes, each order consumed once, remaining notice still pending");
+        b.add(Collections.singleton(b.confirmation(two,"餐饮")));
+        ok(b.visible().size()==3&&b.matchedOrders.size()==2,"same amount payments remain distinct with one order");
+        b.add(ali.lines);
+        ok(b.visible().size()==3&&b.matchedOrders.size()==3,"two simultaneous orders cover two confirmed payments");
+        Book wrong=new Book();
+        Book.Row late=Book.notification(Book.ALIPAY,"支付宝","已付款 12.50元","late",time+181000);
+        Book.Row wx=Book.notification(Book.WECHAT,"微信支付","已付款 12.50元","wx",time);
+        Book.Row reverse=Book.notification(Book.ALIPAY,"支付宝","退款到账 12.50元","r",time);
+        Book.Row diff=Book.notification(Book.ALIPAY,"支付宝","已付款 12.51元","diff",time);
+        for(Book.Row n:Arrays.asList(late,wx,reverse,diff)){
+            wrong.add(Collections.singleton(n));
+            wrong.add(Collections.singleton(wrong.confirmation(n,"其他")));
+        }
+        wrong.add(Collections.singleton(ali.lines.get(0)));
+        ok(wrong.visible().size()==5&&wrong.matchedOrders.isEmpty(),"late or different platform, direction or fen never merged");
+        Book stale=new Book();
+        stale.add(Arrays.asList(one,ali.lines.get(0)));
+        failure(()->stale.confirmation(one,"其他"),"official import wins the race with a stale confirmation screen");
+        two.hidden=true;
+        stale.add(Collections.singleton(two));
+        failure(()->stale.confirmation(two,"其他"),"ignored notice cannot be confirmed");
+        Book close=new Book();
+        for(long offset:new long[]{0,180}){
+            Book.Row n=Book.notification(Book.ALIPAY,"支付宝","已付款 12.50元","close",time+offset*1000);
+            close.add(Collections.singleton(n));
+            close.add(Collections.singleton(close.confirmation(n,"其他")));
+        }
+        Bills pair=new Bills();
+        pair.csv(("交易时间,交易分类,交易对方,收/支,金额,交易状态,交易订单号\n"+
+            "2026-12-01 13:24:44,消费,店,支出,12.50,交易成功,first\n"+
+            "2026-12-01 13:28:04,消费,店,支出,12.50,交易成功,second\n").getBytes("UTF-8"));
+        close.add(pair.lines);
+        ok(close.visible().size()==2,"overlapping time windows match two distinct orders one to one");
+    }
+
     static void testPages(){
         List<Page> tabs=new ArrayList<>();
         for(Page page:Page.values())if(page.parent==null)tabs.add(page);
@@ -196,7 +305,7 @@ public class Check {
         ok(Book.decode(h.encode()).rows.get(Book.hash("history|hist-b")).income,"V2 carries income and UUID");
         Book old=new Book();old.add(ali.lines);
         ok(new DataInputStream(new ByteArrayInputStream(old.encode())).readInt()==Book.V1&&Book.decode(old.encode()).rows.size()==3,"legacy ledger remains readable");
-        ok(first.overlaps(old)==1,"date-only overlap triggers warning");
+        ok(first.preview(Book.decode(old.encode())).overlaps==1,"date-only overlap triggers warning");
         old.merge(h);
         ok(old.visible().size()==6&&Book.decode(old.encode()).visible().size()==6,"preserve official and local rows without false merges");
         Book.Row nt=Book.notification(Book.ALIPAY,"支付宝","支付成功 12.50元","testOnly",first.lines.get(2).time*1000);
