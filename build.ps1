@@ -25,7 +25,7 @@ if ($Sampler) {
     $manifest='sampler\AndroidManifest.xml'
     $libs=@('lib\gson.jar')
     $files=@(Get-ChildItem -Recurse -File -Filter '*.java' -LiteralPath 'sampler\src' | ForEach-Object { $_.FullName })
-    $files+=@('src\io\leaf\bills\Rules.java','src\io\leaf\bills\Book.java','src\io\leaf\bills\Trace.java','src\io\leaf\bills\Theme.java')
+    $files+=@('src\io\leaf\bills\Rules.java','src\io\leaf\bills\Book.java','src\io\leaf\bills\Trace.java','src\io\leaf\bills\Theme.java','src\io\leaf\bills\Recovery.java')
 } else {
     $apk='Leaf.apk'
     $resources='res'

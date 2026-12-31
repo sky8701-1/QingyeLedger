@@ -1,6 +1,6 @@
 package io.leaf.bills;
 
-/** Pure policy shared by the listener, scheduler and desktop regression tests. */
+/** Timing shared by the ledger and the standalone sampler, also tested on the desktop. */
 final class Recovery {
     static final long PERIOD = 15 * 60_000L;
     static final long COOLDOWN = 30_000L;

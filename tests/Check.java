@@ -135,6 +135,7 @@ public class Check {
         testCategoryMemory();
         TraceCheck.run();
         RuleCheck.run();
+        CaptureCheck.run();
         SampleCheck.run();
         ReplayCheck.run();
         if("offline".equals(args[1]))DirectCheck.run(null,null);

@@ -177,6 +177,7 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
 
     @Override public void onResume() {
         super.onResume();
+        CaptureHealth.resume(app);
         space.resume();
         prefs.registerOnSharedPreferenceChangeListener(this);
         settings.monitor.resume();
@@ -979,6 +980,11 @@ public final class Main extends Activity implements SharedPreferences.OnSharedPr
                 out.putExtra(Intent.EXTRA_TITLE, "青叶流水-" + LocalDate.now(Book.ZONE) + ".csv");
                 try { startActivityForResult(out, 11); } catch (Exception ex) { toast("未找到系统文件选择器"); }
             }));
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(request, permissions, grants);
+        settings.capture.permissionResult(request, grants);
     }
 
     @Override public void onActivityResult(int req, int result, Intent data) {

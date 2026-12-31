@@ -13,7 +13,7 @@ final class NotificationPreferences {
     }
 
     static void setCaptureEnabled(SharedPreferences p,boolean enabled){
-        p.edit().putBoolean("capture",enabled).apply();
+        p.edit().putBoolean("capture",enabled).remove("capture_since").apply();
     }
 
     static Rules.Config rules(SharedPreferences p){
@@ -28,7 +28,13 @@ final class NotificationPreferences {
     }
 
     static void saveRules(SharedPreferences p,Rules.Config r){
-        p.edit().putBoolean("loose",r.loose).putBoolean("wordSwitch",r.useWords)
+        SharedPreferences.Editor edit=p.edit();
+        Rules.Config before=rules(p);
+        long now=System.currentTimeMillis();
+        if(CapturePolicy.filtersChanged(before,r))edit.putLong("filters_since",now);
+        for(String pkg:r.banks)if(!before.banks.contains(pkg))edit.putLong("bank_since_"+pkg,now);
+        for(String pkg:before.banks)if(!r.banks.contains(pkg))edit.remove("bank_since_"+pkg);
+        edit.putBoolean("loose",r.loose).putBoolean("wordSwitch",r.useWords)
             .putStringSet("filterWords",new HashSet<>(r.words))
             .putStringSet("inactiveWords",new HashSet<>(r.disabled))
             .putStringSet("enabledBanks",new HashSet<>(r.banks)).apply();

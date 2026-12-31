@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.10 记账、统计、空间与同步</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>青叶账本 · 1.11 记账、统计、空间与同步</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f6f1;color:#1a3c32;font:16px/1.78 "Microsoft YaHei","PingFang SC",sans-serif;margin:0}
 main{max-width:830px;margin:auto;padding:27px 16px 50px}header,section{padding:clamp(18px,5vw,38px);border-radius:23px;margin-bottom:18px;background:white}header{background:#125748;color:#fff}header p{color:#dceee4;font-size:17px}
@@ -10,9 +10,9 @@ code{font-family:Consolas,monospace;overflow-wrap:anywhere;font-size:.92em}small
 a{color:#125748}summary{cursor:pointer;font-weight:650}details{padding:12px 0;border-bottom:1px solid #e2e8e1}details p{margin-top:10px}footer{padding:0 12px;font-size:13px;color:#526961}
 @media print{body{background:white;font-size:11pt}main{padding:0}section,header{padding:10pt;margin:0}header,header p,.tag{background:white;color:#125748}details>*{display:block!important}h2,h3{break-after:avoid}}
 table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{border-bottom:1px solid #dfebe3;padding:10px 8px;text-align:left;vertical-align:top}th{background:#eff6ec}td:first-child{min-width:5em}@media(max-width:480px){table{font-size:13px}th,td{padding:8px 4px}} </style></head><body><main>
-<header><div class="tag">青叶账本　/　ANDROID 1.10</div><h1>记账与查看收支</h1><p>在底部「账本」点右下角「记一笔」、右上角导入或导出账单，并核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步、智能分类与外观主题（支持跟随系统、浅色与深色模式，仅保存在本机）。</p></header>
+<header><div class="tag">青叶账本　/　ANDROID 1.11</div><h1>记账与查看收支</h1><p>在底部「账本」点右下角「记一笔」、右上角导入或导出账单，并核对通知。点「统计」查看收支变化，点「空间」打开自己的网页，点「设置」管理自动记账、云端同步、智能分类与外观主题（支持跟随系统、浅色与深色模式，仅保存在本机）。</p></header>
 <section><h2>从 GitHub 手动更新</h2>
-<ol><li>首次请用 <code>Qingye-1.10.apk</code> 覆盖安装，保留原应用和账本。以后打开「设置」，滑到底部的「应用更新」，点「检查更新」。</li>
+<ol><li>首次请用 <code>Qingye-1.11.apk</code> 覆盖安装，保留原应用和账本。以后打开「设置」，滑到底部的「应用更新」，点「检查更新」。</li>
 <li>发现新版时，核对版本和更新说明，点「下载更新」。如需停止，点「取消」。应用会先核对安装包的版本、包名和签名。</li>
 <li>首次更新时，按提示点「去设置」，允许青叶账本安装应用，返回后在安卓系统中确认更新。如果已有权限，直接点「安装更新」。</li></ol>
 <aside>仅在你点击后检查或下载。若网络异常，可稍后重试，或打开 <a href="https://github.com/sky8701-1/QingyeLedger/releases">GitHub 发布页</a>。如果尚无正式版安装包，请等待发布。遇到签名不一致时请保留现有应用，不要卸载。</aside></section>
@@ -85,8 +85,29 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <li>再选「多个金额」，检查是否提示无法确定实付金额。试试「转账通知」或六家银行的示例。宽松模式下会提示「将送待核对」。模拟不会开启真实的银行监听。也能改写示例中的标题和正文，请用虚构数据。</li>
 <li>模拟结果显示在「模拟」筛选里。测试不会发布系统通知，不会产生真实流水或人工核对项，也不会验证手机能否接收微信、支付宝或银行推送。</li></ol>
 <aside><em>隐私与清理</em>　最近 100 条事件在本机加密保存。诊断日志不进入账单、CSV、坚果云或其他 WebDAV。支付通知的标题和正文会做脱敏，仍可能含商户、人名、时间和金额。普通消息仅在诊断页打开期间临时预览，离开页面后不再显示普通消息正文。识别出的验证码、口令类内容隐藏。点「清空本机诊断日志」可清空并继续监控。关闭开关会停止诊断并清空记录，不影响自动记账和既有流水。</aside></section>
-<section><h2>在 vivo X200 Pro 上实测</h2>
-<ol><li>进入「设置 → 自动记账」，点「打开系统通知权限」或「管理系统通知权限」，允许青叶账本读取通知。回到「通知诊断中心」，确认显示「监听已连接」。真实通知需要系统授权。即使暂停自动记账，开启诊断后仍可查看收到的通知。</li>
+<section><h2>开启后台监听，检查漏记</h2>
+<ol><li>进入「设置 → 自动记账」，点「打开系统通知权限」或「管理系统通知权限」，为<em>青叶账本</em>授予通知使用权。账本和独立采样工具分别授权。若识别已暂停，点「继续识别」。</li>
+<li>若提示「已授权，等待系统连接」，点「后台运行」里的「立即检查」，等约 30 秒。若仍在等待，点「管理系统通知权限」，只把青叶账本的通知使用权关闭几秒再开启，回到账本确认识别已开启。无需清除数据。</li>
+<li>想在通知栏查看接收情况，可手动开启<em>「前台监听」</em>，允许账本显示通知。若拒绝显示通知，仍可使用普通监听。关闭前台开关可回到普通模式。「暂停识别」会停止自动记账，已单独开启的通知诊断继续运行。</li></ol>
+<table><thead><tr><th>静默通知</th><th>本次前台监听如何计数</th></tr></thead><tbody>
+<tr><td>实时接收</td><td>账本收到来自微信、支付宝或已选银行的新通知或更新。普通消息、分组摘要也可能计数。</td></tr>
+<tr><td>实时保存</td><td>账本实际新增的暂记付款、退款或待人工核对记录。重复或未识别的通知不会增加该数。确认前仍不计入正式收支。</td></tr>
+</tbody></table>
+<p>两项计数均排除补采。展开静默通知可分别查看最近接收和保存时间，也能点「暂停识别」。通知中不显示原文或交易金额。前台监听可能增加耗电，系统仍可能终止进程。进程结束、手机重启或覆盖更新后，若需要前台监听，请手动再开。</p>
+<h3>断开后能补回哪些通知？</h3>
+<p>识别开启时，账本会在连接断开、重启解锁后或应用更新时检查连接。前台监听申请重连后仍未连上，会依次间隔约 30 秒、1 分钟、2 分钟再检查，最多三次。账本还会向系统申请每 15 分钟检查一次，省电策略可能推迟执行。若曾强行停止应用，请手动打开账本。</p>
+<p>重新连接时账本会自动补查。已连接时也可点「补查当前通知」。首次授权、从旧版升级、从账本的通知权限设置返回或点「继续识别」后开始本轮。补查只处理本轮仍在通知栏、来源允许且未保存的通知。调整过滤词或宽松模式后只补查之后的通知，银行推送还需在该银行开启后收到。已消失或被覆盖的内容无法补回。</p>
+<p>若账本进程已结束，直接在系统设置中关闭再开启通知使用权，账本可能无法得知中间的关闭时段。希望暂停期间的通知不被补查，请先在账本里点「暂停识别」，需要时再点「继续识别」。</p>
+<aside>补查沿用日常识别规则，只将符合条件的支付通知暂记或送到人工核对，不保存全机通知副本。提交检查的数量可能多于新增记录。验证码、密码等敏感信息保护始终有效，诊断默认关闭。</aside></section>
+<section><h2>在 vivo X200 Pro 上验证一键清理</h2>
+<ol><li>打开最近任务，找到青叶账本。若卡片没有小锁，点应用名旁的菜单选「锁定」，或下拉卡片后松手，确认小锁出现。已锁定就保留原状。可参考 <a href="https://bbs.vivo.com.cn/newbbs/thread/35630187">vivo 社区的任务锁定说明</a>。</li>
+<li>若仍漏记，可在「设置 → 电池 → 后台耗电管理」为青叶账本选择「允许后台高耗电」，并在设置里搜索「自启动」，允许账本自启动。仅对账本按需调整，可能增加耗电。菜单因版本而异，参考<a href="https://consumer.huawei.com/cn/support/content/zh-cn15850064/">适用于 vivo 的后台设置示例</a>。</li>
+<li>确认已开启「前台监听」。先返回桌面，让微信收到一条无隐私的普通消息，确认系统显示消息且「实时接收」增加。无需付款，也无需打开诊断。</li>
+<li><em>一键清理后先别打开账本，也别点账本通知。</em>等两分钟，下拉通知栏记下计数和时间，再让微信收到另一条能在通知栏看到的消息。若实时接收数和时间随之更新，说明账本在重新打开前已收到通知。普通消息通常不会增加实时保存数。</li>
+<li>下次正常支付时，若要验证保存情况，可先观察「实时保存」是否增加，再进入「账本 → 待核对」核实对应记录。更新或分组可能造成多次回调，仍请定期核对官方账单。</li></ol>
+<aside>若通知消失或计数停滞，先保留待查的支付通知，进入「设置 → 自动记账 → 运行详情与省电设置」，对照最近连接、断开、重连、定时执行、实时接收、实时保存和补采时间。定时检查运行过，只能说明系统执行过检查。各固件的清理策略有差异，请以自己的手机测试结果为准。</aside></section>
+<section><h2>用本机诊断排查支付通知</h2>
+<ol><li>确认账本已获通知使用权，在「设置」中开启「通知诊断」。进入「通知诊断中心」，确认显示「监听已连接」。即使暂停自动记账，开启诊断后仍可查看收到的通知。</li>
 <li>在下次正常使用微信、支付宝或已选银行时，查看手机通知栏。返回诊断中心，选择对应平台并点开记录。核对标题、正文、展开正文、金额、商户和发布时间。实际支付通知和模拟测试使用同一套解析规则，会结合可读取的展开正文与辅助字段判断。</li>
 <li>再测试一次锁屏后收到的通知。若系统通知栏有消息而青叶账本没有记录，核对诊断开启时间、最近连接与断开时间。系统强制结束应用时可能没有断开回调。若系统通知栏也没有消息，先排查支付软件通知设置。</li></ol>
 <table><thead><tr><th>诊断结果</th><th>如何判断</th></tr></thead><tbody>
@@ -103,7 +124,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <p>两种模式都用 HTTPS 传输，均可预览、去重、逐笔处理冲突和定时同步。先备份真实账本。使用私有目录，请勿分享账本、凭据或口令。</p>
 <aside><em>切换模式时</em>　手机只同步所选文件。已有明文不会自动删除或继续跟随密文更新。切回不加密后，确认同步可能会把手机流水写入明文。若需原程序自动接收更改，请始终使用它实际读写的 JSON，避免选择一次性导出的副本。</aside></section>
 <section><h2>连接手机和服务器</h2>
-<ol><li>覆盖安装 <code>Qingye-1.10.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
+<ol><li>覆盖安装 <code>Qingye-1.11.apk</code>，支持 Android 9 及以上。已有 1.4 和 1.5 连接会保留。若此前用过旧版 <code>qingye-v1.bin</code>，请先核对旧同步并停用原同步服务。切换后旧文件保留。</li>
 <li>进入「设置 → 云端同步」，点「配置 WebDAV」。已有 JSON 连接点「修改连接设置」。旧版 <code>.bin</code> 账本的连接和切换选项也在此页。</li></ol>
 <h3>坚果云预设</h3><p>目录预填 <code>https://dav.jianguoyun.com/dav/</code>。填写坚果云账号及<a href="https://help.jianguoyun.com/?p=2064">第三方应用密码</a>。原程序在服务器上运行时，由现有坚果云客户端同步实际账本目录，等待文件上传完成。</p>
 <h3>自定义 WebDAV</h3><p>填入服务器的 HTTPS 目录，例如 <code>https://example.org:8443/dav/</code>，再填 WebDAV 用户名和密码。若服务器直接提供实际账本的 WebDAV 访问，可跳过坚果云，无需青叶服务。原程序应能重新读取外部更新，避免缓存旧数据覆盖文件。</p>
@@ -126,5 +147,5 @@ table{border-collapse:collapse;width:100%;font-size:15px;margin:12px 0}th,td{bor
 <aside>服务器若忽略条件写入，或其他程序尚有未上传的离线改动，仍可能发生覆盖或产生冲突副本。请暂停写入，备份并核对各个版本，再恢复定时同步。</aside></section>
 <section><h2>电脑只读核对</h2><p>用 Java 8 或更高版本运行 <code>Qingye-Reader-1.10.jar</code>，选择「WebDAV 账本」，填写与手机相同的目录、文件路径以及加密选项。也能打开本机 JSON、CSV、.json.enc 和旧版 .bin 文件。工具只读云端，导出的 CSV 为明文。无需在服务器上运行。含有手动确认记录的 .bin 文件请用新版工具导出，以免旧版重复列出已匹配的流水。</p>
 <small>安装包 SHA-256<br><code>APK_DIGEST</code></small></section>
-<footer>青叶账本 1.10　·　连接真实服务器后，请先进行一次往返核对。</footer></main></body></html>
+<footer>青叶账本 1.11　·　连接真实服务器后，请先进行一次往返核对。</footer></main></body></html>
 
