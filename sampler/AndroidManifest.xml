@@ -1,8 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.leaf.sampler" android:versionCode="2" android:versionName="1.1">
+    package="io.leaf.sampler" android:versionCode="3" android:versionName="1.2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <application android:label="青叶通知采样" android:icon="@drawable/sampler"
         android:theme="@style/SamplerTheme" android:supportsRtl="true"
         android:allowBackup="false" android:fullBackupContent="false">
@@ -19,6 +21,12 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+        <service android:name="io.leaf.bills.SamplerForeground" android:exported="false"
+            android:stopWithTask="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started, local notification sampling session with visible live save counter and pause control"/>
+        </service>
+        <receiver android:name="io.leaf.bills.SamplerForeground$Pause" android:exported="false"/>
         <service android:name="io.leaf.bills.SamplerHealth" android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE"/>
         <receiver android:name="io.leaf.bills.SamplerHealth$Startup" android:exported="false">

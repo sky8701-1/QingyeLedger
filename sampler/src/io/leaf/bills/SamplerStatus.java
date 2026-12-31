@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/** A timestamped observation, not a foreground service or a keep-alive. */
+/** Shared notification channel and optional last observation outside a foreground session. */
 final class SamplerStatus {
     static final int ID = 1101;
     static final String CHANNEL = "sampler_status";
@@ -54,12 +54,25 @@ final class SamplerStatus {
         }
     }
 
+    static Notification.Builder builder(Context c, int id) {
+        Intent open = new Intent(c, SamplerActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent tap = PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE);
+        int icon = c.getResources().getIdentifier("status", "drawable", c.getPackageName());
+        return new Notification.Builder(c, CHANNEL)
+            .setSmallIcon(icon != 0 ? icon : c.getApplicationInfo().icon)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setOnlyAlertOnce(true).setOngoing(true).setShowWhen(false)
+            .setContentIntent(tap);
+    }
+
     // Called on the main thread. Preserve state changes immediately, coalesce repeated observations.
     static void update(Context c) {
         try {
             SamplerStore store = SamplerStore.get(c);
             int state = OFF;
-            if (enabled(c) && store.enabled() && store.allowed() && available(c))
+            if (SamplerForeground.session() != null) SamplerForeground.refresh();
+            else if (enabled(c) && store.enabled() && store.allowed() && available(c))
                 state = SamplerListener.connected() ? CONNECTED : WAITING;
             long now = SystemClock.elapsedRealtime();
             if (state == lastState && (state == OFF || now - lastUpdate < 60_000)) return;
@@ -67,17 +80,10 @@ final class SamplerStatus {
             if (state == OFF) {
                 manager.cancel(ID);
             } else {
-                Intent open = new Intent(c, SamplerActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                PendingIntent tap = PendingIntent.getActivity(c, ID, open, PendingIntent.FLAG_IMMUTABLE);
-                int icon = c.getResources().getIdentifier("status", "drawable", c.getPackageName());
-                Notification notification = new Notification.Builder(c, CHANNEL)
-                    .setSmallIcon(icon != 0 ? icon : c.getApplicationInfo().icon)
-                    .setCategory(Notification.CATEGORY_STATUS)
-                    .setOnlyAlertOnce(true).setOngoing(true).setShowWhen(false)
+                Notification notification = builder(c, ID)
                     .setContentTitle(state == CONNECTED ? "上次确认 · 监听已连接" : "上次确认 · 等待系统连接")
                     .setContentText(CLOCK.format(LocalDateTime.now()) + " · 状态可能延迟，点按检查")
-                    .setContentIntent(tap).build();
+                    .build();
                 manager.notify(ID, notification);
             }
             lastState = state;

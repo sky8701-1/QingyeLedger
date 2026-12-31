@@ -32,6 +32,7 @@ import java.util.concurrent.Executors;
 public final class SamplerActivity extends Activity {
     private static final int EXPORT = 40;
     private static final int STATUS_PERMISSION = 41;
+    private static final int FOREGROUND_PERMISSION = 42;
     private static final ExecutorService FILES = Executors.newSingleThreadExecutor();
     private final List<Sample> filtered = new ArrayList<>();
     private final Rows rows = new Rows();
@@ -236,7 +237,8 @@ public final class SamplerActivity extends Activity {
     private void changed() {
         boolean access = store.allowed(), active = store.enabled(), ready = SamplerListener.connected() && access;
         status.setText(failed || store.failed() ? "本机存储异常" : !access ? "未授权通知访问" :
-            !active ? "采集已暂停" : ready ? "正在采集" : "等待系统连接");
+            !active ? "采集已暂停" : !ready ? "等待系统连接" :
+            SamplerForeground.session() != null ? "正在前台采集" : "正在采集");
         help.setText(failed || store.failed() ? "请检查可用空间和本机密钥，退出后重试。清空将永久删除全部样本。" :
             !access ? "先在系统设置中允许「青叶通知采样」访问通知，再回来开始采集。" :
             active && !ready ? "点「后台运行」检查连接。恢复后会尝试补采仍在通知栏的通知。" :
@@ -348,7 +350,7 @@ public final class SamplerActivity extends Activity {
     private void instructions() {
         show(new AlertDialog.Builder(this).setTitle("采集与使用")
             .setMessage("1　授权通知访问后点「开始采集」。离开页面后仍会在后台采集，手机重启后会尝试恢复。可随时暂停或在系统设置撤销权限。\n\n"
-                + "2　点「后台运行」检查连接。断开后会尝试重连，并补采仍在通知栏的漏接通知。已消失的通知和系统隐藏的文字无法找回。"
+                + "2　点「后台运行」检查连接。可开启「前台采集」，在通知栏查看本次实时入库条数和时间。断开后会尝试重连，并补采仍在通知栏的漏接通知。已消失的通知和系统隐藏的文字无法找回。"
                 + "通知更新会单独记录。「采集当前通知」会手动保存快照，可能与已有样本重复。\n\n"
                 + "3　按应用或关键词查找，点一条查看本机原文与账本规则的模拟结果。筛选只影响显示和导出。可单条删除或暂停并清空。\n\n"
                 + "4　导出前请逐条核对脱敏预览。JSONL 文件未加密，建议只保存在本地，用完即删。")
@@ -378,6 +380,7 @@ public final class SamplerActivity extends Activity {
         final TextView times = label("", 13, t.ink, false);
         final TextView power = label("", 14, t.ink, false);
         final TextView note = label("", 13, t.sub, false);
+        final Switch foreground = new Switch(SamplerActivity.this);
         final Switch showStatus = new Switch(SamplerActivity.this);
         final SimpleDateFormat stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
         boolean binding;
@@ -395,6 +398,15 @@ public final class SamplerActivity extends Activity {
                     SamplerListener.connected() ? "系统已连接" : "正在等待系统连接");
             }));
             pane.addView(top);
+            foreground.setText("前台采集");
+            foreground.setTextColor(t.ink);
+            foreground.setTextSize(16);
+            foreground.setMinimumHeight(dp(48));
+            foreground.setOnCheckedChangeListener((v, checked) -> {
+                if (!binding) toggleNotification(FOREGROUND_PERMISSION, checked);
+            });
+            pane.addView(foreground);
+            pane.addView(label("先开始采集。开启后在通知栏看本次实时入库条数和时间，可直接暂停。仅本次运行有效，可能增加耗电。关闭开关回到普通采集。", 13, t.sub, false));
             gap(pane, 8);
             times.setLineSpacing(dp(5), 1);
             pane.addView(times);
@@ -408,7 +420,7 @@ public final class SamplerActivity extends Activity {
             showStatus.setSwitchPadding(dp(6));
             showStatus.setMinimumHeight(dp(48));
             showStatus.setOnCheckedChangeListener((v, checked) -> {
-                if (!binding) toggleStatus(checked);
+                if (!binding) toggleNotification(STATUS_PERMISSION, checked);
             });
             stretch(row, showStatus);
             row.addView(action("通知设置", t.tintInk, 0, () ->
@@ -431,7 +443,10 @@ public final class SamplerActivity extends Activity {
                     "请在系统设置中搜索「电池优化」。")));
             pane.addView(row);
             gap(pane, 8);
-            pane.addView(label("若一键清理后经常漏采，可按机型允许后台运行和自启动，或在最近任务中锁定本工具。放宽限制可能增加耗电。\n\n"
+            String tip = "vivo".equalsIgnoreCase(Build.MANUFACTURER)
+                ? "vivo 一键清理前，先在最近任务中锁定本工具，确认卡片有小锁。可在设置中搜索「后台耗电管理」「自启动」，仅对本工具放宽限制。"
+                : "若一键清理后经常漏采，可在最近任务中锁定本工具，并按机型允许后台运行和自启动。";
+            pane.addView(label(tip + "放宽限制可能增加耗电。\n\n"
                 + "请勿「强行停止」。若已强行停止，请重新打开本工具。断开期间已消失的通知无法补采。", 13, t.sub, false));
             ScrollView scroll = new ScrollView(app);
             scroll.addView(pane);
@@ -449,9 +464,16 @@ public final class SamplerActivity extends Activity {
             connection.setText(!access ? "未授权通知访问" : (ready ? "系统已连接" : "系统未连接")
                 + (active ? "" : "\n采集已暂停"));
             connection.setTextColor(ready ? t.tintInk : t.warn);
-            times.setText("最近连接　" + last("connected") + "\n最近断开　" + last("disconnected")
-                + "\n成功接收　" + last("received") + "\n最近检查　" + last("checked")
+            binding = true;
+            foreground.setEnabled(access && active);
+            foreground.setChecked(SamplerForeground.session() != null);
+            showStatus.setEnabled(!foreground.isChecked());
+            binding = false;
+            times.setText("实时入库　" + last("posted") + "\n最近补采　" + last("recovered")
+                + "\n最近连接　" + last("connected") + "\n最近断开　" + last("disconnected")
                 + "\n申请重连　" + last("requested")
+                + "\n最近检查　" + last("checked")
+                + "\n定时执行　" + last("periodic")
                 + "\n定时检查　" + (SamplerHealth.scheduled(SamplerActivity.this) ? "已安排" : "未安排"));
         }
 
@@ -478,30 +500,47 @@ public final class SamplerActivity extends Activity {
             boolean blocked = enabled && !SamplerStatus.available(SamplerActivity.this);
             note.setTextColor(blocked ? t.warn : t.sub);
             note.setText(blocked ? "系统未允许显示。请在「通知设置」中检查应用通知和「采集状态」频道。采集不受影响。"
-                : "采集时可显示最近检查到的连接状态，可能延迟。通知不含样本内容，关闭不影响采集。");
+                : "仅普通模式下显示上次确认的连接状态，可能延迟。前台采集时只显示实时计数通知。两种通知都不含样本内容。");
         }
     }
 
-    private void toggleStatus(boolean enable) {
+    private void toggleNotification(int request, boolean enable) {
         if (enable && Build.VERSION.SDK_INT >= 33
             && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            background.refreshStatus();
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, STATUS_PERMISSION);
+            background.refresh();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, request);
             return;
         }
-        SamplerStatus.setEnabled(this, enable);
-        background.refreshStatus();
+        if (request == STATUS_PERMISSION) {
+            SamplerStatus.setEnabled(this, enable);
+        } else if (!enable) {
+            stopService(new Intent(this, SamplerForeground.class));
+        } else if (!visible || !store.enabled() || !store.allowed()) {
+            toast("请先在工具内开始采集。");
+        } else if (!SamplerStatus.available(this)) {
+            toast("请在「通知设置」允许应用通知及「采集状态」频道。");
+        } else {
+            try {
+                // The activity is visible. Validate again in the service before promotion,
+                // so a pause or permission change can safely cancel a pending start.
+                if (startService(new Intent(this, SamplerForeground.class)) != null) return;
+                toast("前台采集未启动，请稍后重试。");
+            } catch (RuntimeException rejected) {
+                toast("系统未允许前台采集，请检查后台运行权限。");
+            }
+        }
+        if (background != null) background.refresh();
     }
 
     @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(request, permissions, grants);
-        if (request != STATUS_PERMISSION) return;
+        if (request != STATUS_PERMISSION && request != FOREGROUND_PERMISSION) return;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
-            SamplerStatus.setEnabled(this, true);
+            toggleNotification(request, true);
         } else {
-            toast("状态通知未开启，不影响采集。可在「通知设置」中允许通知。");
+            toast("未允许通知，仍可普通采集。可在「通知设置」中允许通知。");
+            if (background != null) background.refresh();
         }
-        if (background != null) background.refreshStatus();
     }
 
     private void toggle() {

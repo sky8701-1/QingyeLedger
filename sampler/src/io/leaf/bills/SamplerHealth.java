@@ -59,6 +59,7 @@ public final class SamplerHealth extends JobService {
     static void stopped(Context c) {
         cancelDeferred();
         schedule(c, false);
+        SamplerForeground.stop();
         SamplerStatus.update(c);
     }
 
@@ -84,6 +85,7 @@ public final class SamplerHealth extends JobService {
             try {
                 NotificationListenerService.requestRebind(new ComponentName(app, SamplerListener.class));
                 record(app, "requested", System.currentTimeMillis());
+                SamplerForeground.afterRebind();
             } catch (RuntimeException unavailable) {
                 // A request can be rejected. Only onListenerConnected marks the service ready.
                 store.checkPermission();
@@ -99,6 +101,7 @@ public final class SamplerHealth extends JobService {
 
     @Override public boolean onStartJob(JobParameters params) {
         Context app = getApplicationContext();
+        record(app, "periodic", System.currentTimeMillis());
         SamplerStore store = SamplerStore.get(app);
         store.checkPermission();
         if (store.enabled()) inspect(app, store);

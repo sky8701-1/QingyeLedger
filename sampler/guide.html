@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>青叶通知采样 1.1 · 使用指南</title>
+<title>青叶通知采样 1.2 · 使用指南</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#17392f;font:16px/1.75 "Microsoft YaHei","PingFang SC",sans-serif}
 main{max-width:800px;margin:auto;padding:24px 14px 50px}header,section{margin-bottom:16px;padding:clamp(20px,5vw,34px);background:#fff;border-radius:22px}
@@ -12,28 +12,41 @@ code{font: .92em/1.6 Consolas,monospace;overflow-wrap:anywhere}pre{background:#e
 @media print{body,header,header p,header small{color:#17392f;background:#fff}section{break-inside:avoid}main,section{padding:8px}}
 </style></head>
 <body><main>
-<header><small>ANDROID 9 及以上　·　独立工具 1.1</small>
+<header><small>ANDROID 9 及以上　·　独立工具 1.2</small>
 <h1>青叶通知采样</h1>
-<p>新版本会在采集期间检查后台连接，断开后尝试恢复。打开「后台运行」可查看连接、最近成功接收时间和手机的省电设置。</p></header>
+<p>担心一键清理后漏采？开启「前台采集」，下拉通知栏就能核对本次实时保存的条数和时间，无需重新打开工具。</p></header>
 <section><h2>升级与开始采集</h2>
 <ol>
-<li>将 <code>Qingye-Sampler-1.1.apk</code> 传到手机安装。已有 1.0 时请<strong>直接覆盖更新</strong>，保留原有样本和开关。请勿先卸载或清除应用数据。采样工具与青叶账本的权限和数据分开。</li>
+<li>将 <code>Qingye-Sampler-1.2.apk</code> 传到手机安装。已有 1.0 或 1.1 时请<strong>直接覆盖更新</strong>，保留原有样本和采集开关。请勿先卸载或清除应用数据。采样工具与青叶账本的权限和数据分开。</li>
 <li>打开「青叶通知采样」，点<strong>「授权通知访问」</strong>。在系统页面选择同名应用，阅读系统提示并允许。也可以在系统设置中搜索「通知使用权」。</li>
-<li>回到工具，如已显示「正在采集」，可直接切到其他应用。如显示「采集已暂停」，点<strong>「开始采集」</strong>并确认。离开页面后仍会采集，结束时请点「暂停采集」。</li>
-<li>让另一个应用产生一条不含隐私的测试通知，再返回查看。要读取已在通知栏显示的通知，点<strong>「采集当前通知」</strong>。快照会单独标记，可能与已收到的推送重复。</li>
+<li>回到工具，点<strong>「开始采集」</strong>并确认。若已显示「正在采集」，直接进入下一步。点「后台运行」，确认显示「系统已连接」。如未连接，点「立即检查」，等系统完成连接。</li>
+<li>需要观察清理后的采集情况时，在工具页面打开<strong>「后台运行 → 前台采集」</strong>（默认关闭），允许工具显示通知。下拉通知栏确认出现带有实时条数的静默通知。看不到时，在「通知设置」检查应用通知是否允许。</li>
 </ol>
 <aside>接收范围包含聊天、短信应用的通知、支付推送和系统提醒等。工具没有网络权限，最近 1,000 条在本机加密保存，超出后移除最早的样本。不会自动写入青叶账本、同步或调用 AI。</aside></section>
-<section><h2>一键清理后怎样减少漏采？</h2>
+<section><h2>vivo X200 Pro 的一键清理设置</h2>
 <ol>
-<li>点首页<strong>「后台运行」</strong>，查看是否显示「系统已连接」和「定时检查　已安排」。如未连接，可点「立即检查」。申请重连后，需要等安卓实际连接。</li>
-<li>如果手机经常清理后台，点<strong>「应用详情」</strong>查看电池和启动管理设置。按需允许本工具后台运行和自启动。若手机支持，可在最近任务中锁定本工具，或添加到一键清理的保留名单。</li>
-<li>仍有漏采时，可点「电池优化」，只对「青叶通知采样」放宽限制。不同手机的选项名称和位置会有差别，放宽限制可能增加耗电。</li>
-<li>可选开启「状态通知」。它只显示上次确认的连接状态和时间，不含采集内容，状态可能延迟。Android 13 及以上会询问是否允许发送通知，拒绝不会影响接收其他应用的通知。</li>
+<li><strong>先锁定任务卡片。</strong>打开工具，从屏幕底部上滑并停顿，找到「青叶通知采样」。若还没有小锁，点卡片上方应用名旁的菜单选「锁定」，或下拉卡片后松手。已显示小锁就保留原状。使用一次「一键清理」，确认卡片仍在。</li>
+<li>在「设置 → 电池 → 后台耗电管理」找到本工具，按需选「允许后台高耗电」。只对本工具放宽限制，可能增加耗电。</li>
+<li>在系统设置搜索「自启动」，或从「i管家 → 应用管理 → 权限管理 → 自启动」进入，允许本工具自启动。前台采集仍需手动开启。</li>
 </ol>
-<aside><strong>试一试</strong>　确认已开始采集，返回桌面并执行一键清理。先让其他应用发一条新测试通知，保留在通知栏，再打开本工具查看。「实时」表示直接接收，「补采」表示恢复时从通知栏取回，「快照」表示手动保存。测试时先别点「采集当前通知」，避免把手动快照当成后台接收。</aside>
-<p>采集开启时，工具会在断开、开机解锁后或覆盖升级时尝试恢复连接。另向系统申请每 15 分钟检查一次，省电、休眠或厂商限制可能让检查推迟。进程被直接清理时，最近断开时间可能没有记录。</p>
-<p>恢复时只尝试补采本轮开始后仍可见的漏接通知，升级时不追溯 1.0 的历史。已消失的通知和同一通知被覆盖的中间内容无法补回。暂停或撤销通知访问后会停止自动恢复。</p>
-<aside class="caution">一键清理的行为因机型而异，无法保证全程不漏采。若手机管家执行了「强行停止」，请手动重新打开工具并确认「正在采集」。想停止采集，请点「暂停采集」或撤销通知访问权限。</aside></section>
+<p>不同版本的菜单名称和位置可能不同。可参考 <a href="https://bbs.vivo.com.cn/newbbs/thread/35630187">vivo 社区的任务锁定说明</a>和<a href="https://consumer.huawei.com/cn/support/content/zh-cn15850064/">适用于 vivo 的后台设置示例</a>。这些设置有助于减少误清理，仍需在自己的手机上验证。</p></section>
+<section><h2>一键清理后，怎样验证实时采集？</h2>
+<ol>
+<li><strong>清理前做对照。</strong>回到桌面，让另一应用发一条无隐私的「测试 A」。确认它出现在通知栏，且采样工具的实时条数增加。若没有变化，先检查连接和通知权限。</li>
+<li><strong>一键清理后先别打开工具，也别点采样通知。</strong>等两分钟，下拉通知栏，记下采样通知上的实时条数和最近实时入库时间。再让同一应用发一条新的「测试 B」，确认手机确实显示了它。</li>
+<li><strong>仍在通知栏查看。</strong>实时条数增加，且时间更新到测试 B 到达时，说明工具在重新打开前就已保存了新通知。只有采样通知还在，不能证明监听正常。通知更新或分组可能让条数增加多次。</li>
+<li><strong>最后再打开工具核对。</strong>计数更新后可先划掉测试 B，再打开工具，确认测试 B 标记为「实时」，详情里的「接收」时间早于重新打开工具的时间。「补采」表示重连后从通知栏取回。「快照」来自手动点「采集当前通知」，测试期间请勿点它。</li>
+</ol>
+<aside>计数只包含本次前台采集成功保存的实时通知，排除补采、手动快照和工具自身的通知。普通模式可选的「状态通知」只显示最近确认的连接状态和时间，可能延迟。无需同时开启两个开关。</aside>
+<p>关闭「前台采集」会回到普通模式。要停止所有采集，请点采样通知或工具内的「暂停采集」。前台采集可能增加耗电，进程终止、手机重启或覆盖升级后需手动再开。普通监听和自动补采仍按原采集开关运行。</p></section>
+<section><h2>清理后没记录，重开才恢复怎么办？</h2>
+<ol>
+<li>若测试 B 已出现在手机上，但采样通知消失或计数没变，先保留测试 B。回到「后台运行」，分别核对最近实时入库、补采和周期任务的时间。周期任务执行过，只能说明检查运行过。</li>
+<li>点「应用详情」，按需允许本工具后台运行和自启动。若手机支持，在最近任务中锁定本工具，或加入一键清理的保留名单。仍有漏采时，点「电池优化」，仅对本工具放宽限制。设置名称因机型而异，放宽限制可能增加耗电。</li>
+<li>确认「正在采集」和「系统已连接」，重新开启「前台采集」后重复上面的对照测试。若手机执行了「强行停止」，需手动重新打开工具。</li>
+</ol>
+<p>采集开启时，工具会在断开、开机解锁后或覆盖升级时尝试恢复连接，并向系统申请每 15 分钟检查一次。前台采集申请重连后若仍未连上，会依次间隔约 30 秒、1 分钟、2 分钟再检查，最多三次。系统可推迟检查。进程被直接清理时，最近断开时间可能没有记录。暂停或撤销通知访问后会停止自动恢复。</p>
+<aside class="caution">即使开启前台采集，部分手机仍会在一键清理时终止进程。重连后只能尝试补采本轮采集期间仍留在通知栏的漏接通知。已消失的通知、已被覆盖的中间内容都无法补回。</aside></section>
 <section><h2>找出漏记的原因</h2>
 <p>点「全部应用」选来源，或点「搜索关键词」输入应用名、包名、商户等。两项筛选可以一起用，只改变显示和导出范围。点样本查看时间、包名、通知 ID、分组标记、标题、正文、展开正文和辅助行。</p>
 <ul>
@@ -53,5 +66,5 @@ $env:JAVA_HOME = 'G:\JAVA'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\sampler\replay.ps1 -Path .\exports\samples.jsonl</code></pre>
 <p>程序使用当前源码逐行模拟，输出暂记、待核对、跳过的数量和原因。默认识别微信与支付宝。命令末尾加 <code>-Banks</code> 可模拟开启全部受支持银行，加 <code>-Strict</code> 可测试严格模式。脱敏或截短可能改变结果。</p>
 </section>
-<footer>平台说明　<a href="https://developer.android.com/reference/android/service/notification/NotificationListenerService">通知监听</a>　·　<a href="https://developer.android.com/reference/android/app/job/JobInfo.Builder#setPeriodic(long)">周期任务</a>　·　<a href="https://developer.android.com/about/versions/15/behavior-changes-all#package-stopped-state">强行停止</a></footer>
+<footer>平台说明　<a href="https://developer.android.com/reference/android/service/notification/NotificationListenerService">通知监听</a>　·　<a href="https://developer.android.com/develop/background-work/services/fgs">前台服务</a>　·　<a href="https://developer.android.com/topic/performance/background-optimization">后台限制</a>　·　<a href="https://developer.android.com/reference/android/app/job/JobInfo.Builder#setPeriodic(long)">周期任务</a>　·　<a href="https://developer.android.com/about/versions/15/behavior-changes-all#package-stopped-state">强行停止</a></footer>
 </main></body></html>

@@ -94,6 +94,7 @@ final class SamplerStore {
     void enqueue(String key, long posted, boolean manual, ReadNotification source) {
         if (!enabled) return;
         int token = generation;
+        Recovery.LiveCount session = SamplerForeground.session();
         IO.execute(() -> {
             if (generation != token) return;
             try {
@@ -102,12 +103,14 @@ final class SamplerStore {
                 Sample sample = source.read();
                 if (generation != token) return;
                 insert(sample, identity);
+                long committed = System.currentTimeMillis();
                 UI.post(() -> {
                     if (generation != token) return;
                     if (!manual) {
                         if (sample.posted > since() && sample.posted <= sample.received)
                             prefs.edit().putLong("since", sample.posted).apply();
-                        SamplerHealth.record(app, "received", sample.received);
+                        SamplerHealth.record(app, sample.event, committed);
+                        SamplerForeground.saved(session, sample.event, committed);
                     }
                     changed();
                 });
@@ -219,6 +222,8 @@ final class SamplerStore {
         if (one == null) {
             setEnabled(false);
             SamplerHealth.record(app, "received", 0);
+            SamplerHealth.record(app, "posted", 0);
+            SamplerHealth.record(app, "recovered", 0);
         }
         int token = generation;
         IO.execute(() -> {

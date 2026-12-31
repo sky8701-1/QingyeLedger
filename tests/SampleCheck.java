@@ -56,6 +56,16 @@ final class SampleCheck {
 
     static void recovery() throws Exception {
         long now = 1798100000123L;
+        Recovery.LiveCount session = new Recovery.LiveCount();
+        ok(!session.saved("snapshot", now) && !session.saved("recovered", now)
+            && session.count == 0 && session.last == 0, "exclude snapshots and recovery from live receipts");
+        ok(session.saved("posted", now) && !session.saved("recovered", now + 1)
+            && session.count == 1 && session.last == now, "only live saves advance the receipt timestamp");
+        ok(session.saved("posted", now) && session.count == 2 && new Recovery.LiveCount().count == 0,
+            "count tied live commits separately and reset for each foreground session");
+        ok(Recovery.retryDelay(0) == Recovery.COOLDOWN && Recovery.retryDelay(1) == 60_000
+            && Recovery.retryDelay(2) == 120_000 && Recovery.retryDelay(3) < 0,
+            "back off and stop extra foreground checks after three unanswered rebinds");
         ok(Recovery.waitMillis(false, true, false, -1, now) < 0
             && Recovery.waitMillis(true, false, false, -1, now) < 0
             && Recovery.waitMillis(true, true, true, -1, now) < 0,
